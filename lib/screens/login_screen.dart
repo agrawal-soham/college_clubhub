@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'register_screen.dart';
+import '../services/auth_service.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -46,10 +48,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
     // TODO: Connect Firebase Auth in Week 3
     setState(() => _isLoading = true);
+    
+final user = await AuthService().signIn(email, password);
+
+setState(() => _isLoading = false);
+
+if (user != null) {
+  Navigator.pushReplacement(
+    context,
+    MaterialPageRoute(builder: (context) => HomeScreen()),
+  );
+} else {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Invalid email or password. Please try again.')),
+  );
+}
+  }
+
+  /* setState(() => _isLoading = true);
     Future.delayed(const Duration(seconds: 2), () {
       setState(() => _isLoading = false);
-    });
-  }
+    });*/
+  } //This was before making the changes i.e. the setState function above. It was just a dummy function to show the loading state for 2 seconds. Now, we will replace it with the actual authentication logic using Firebase Auth
 
   @override
   Widget build(BuildContext context) {

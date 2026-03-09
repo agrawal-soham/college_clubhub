@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'home_screen.dart';
+import '../services/auth_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -75,14 +76,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     // TODO: Connect Firebase Auth in Week 3
+
     setState(() => _isLoading = true);
+
+final user = await AuthService().signUp(
+  _emailController.text.trim(),
+  _passwordController.text.trim(),
+  _nameController.text.trim(),
+);
+
+setState(() => _isLoading = false);
+
+if (user != null) {
+  Navigator.pushReplacement(
+    context,
+    MaterialPageRoute(builder: (_) => const HomeScreen()),
+  );
+} else {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('Registration failed. Please try again.')),
+  );
+}
+  }
+
+    /*setState(() => _isLoading = true);
     Future.delayed(const Duration(seconds: 2), () {
       setState(() => _isLoading = false);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomeScreen()),
       );
-    });
+    });*/
   }
 
   @override
