@@ -14,8 +14,11 @@ class _HomeScreenState extends State<HomeScreen> {
   // Events data
   final List<Map<String, dynamic>> _events = [
     {
+      'id': 'hacksagon',
       'title': 'Hacksagon',
       'club': 'IEEE',
+      'clubId': 'ieee',
+      'clubName': 'IEEE',
       'type': '36Hr Coding Competition',
       'emoji': '💻',
       'date': 'Mar 15',
@@ -24,8 +27,11 @@ class _HomeScreenState extends State<HomeScreen> {
       'gradient': [Color(0xFF050a1a), Color(0xFF1a2a6B)],
     },
     {
+      'id': 'striyochit',
       'title': 'Striyochit',
       'club': 'Rotaract',
+      'clubId': 'rotaract',
+      'clubName': 'Rotaract',
       'type': 'Women\'s Day Event',
       'emoji': '🌸',
       'date': 'Mar 8',

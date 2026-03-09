@@ -12,15 +12,20 @@ class _ClubScreenState extends State<ClubScreen> {
   final List<Map<String, dynamic>> _allClubs = [
     // Technical
     {
+      'id': 'ieee',
       'name': 'IEEE',
       'emoji': '\u26a1',
       'category': 'Technical',
+      // UI-only fields below (not stored in Firestore)
       'members': 14,
       'description':
           'A vibrant technical community fostering innovation, research, and professional development',
       'gradient': [Color(0xFF050a1a), Color(0xFF1a2a6B)],
+      // backend schema fields
+      'role': 'Member',
     },
     {
+      'id': 'asaf',
       'name': 'ASAF',
       'emoji': '\ud83d\ude80',
       'category': 'Technical',
@@ -28,60 +33,73 @@ class _ClubScreenState extends State<ClubScreen> {
       'description':
           'Promotes technical expertise and managerial skills through a peer-learning environment',
       'gradient': [Color(0xFF0a0518), Color(0xFF1a0d3d)],
+      'role': 'Member',
     },
     {
+      'id': 'ecell',
       'name': 'E-Cell',
       'emoji': '\ud83d\udca1',
       'category': 'Technical',
       'members': 72,
       'description': 'Entrepreneurship & startup culture',
       'gradient': [Color(0xFF1a1a05), Color(0xFF3d3d0d)],
+      'role': 'Member',
     },
 
     // Cultural
     {
+      'id': 'manchatantra',
       'name': 'Manchatantra',
       'emoji': '\ud83c\udfad',
       'category': 'Cultural',
       'members': 48,
       'description': 'Theatre, drama & performing arts',
       'gradient': [Color(0xFF1a0505), Color(0xFF6B0F0F)],
+      'role': 'Member',
     },
     {
+      'id': 'beathoppers',
       'name': 'Beathoppers',
       'emoji': '\ud83c\udfb5',
       'category': 'Cultural',
       'members': 55,
       'description': 'Dance Society',
       'gradient': [Color(0xFF0a0a05), Color(0xFF3d3d1a)],
+      'role': 'Member',
     },
 
     // Student Welfare
     {
+      'id': 'rotaract',
       'name': 'Rotaract',
       'emoji': '\ud83e\udd1d',
       'category': 'Student Welfare',
       'members': 90,
       'description': 'Community service & social impact',
       'gradient': [Color(0xFF051a05), Color(0xFF1a6B1a)],
+      'role': 'Member',
     },
     {
+      'id': 'sgm',
       'name': 'SGM',
       'emoji': '\ud83c\udf1f',
       'category': 'Student Welfare',
       'members': 65,
       'description': 'Student Gyan Movement',
       'gradient': [Color(0xFF1a0d05), Color(0xFF6B3d0d)],
+      'role': 'Member',
     },
 
     // Others
     {
+      'id': 'hindi_club',
       'name': 'Hindi Club',
       'emoji': '\ud83d\udcdd',
       'category': 'Others',
       'members': 40,
       'description': 'Hindi language & literature',
       'gradient': [Color(0xFF1a0a05), Color(0xFF4a2a0a)],
+      'role': 'Member',
     },
   ];
 
