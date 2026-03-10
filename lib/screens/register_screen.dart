@@ -28,7 +28,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
+  Future<void> _handleRegister() async {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
@@ -75,38 +75,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // TODO: Connect Firebase Auth in Week 3
-
     setState(() => _isLoading = true);
 
-final user = await AuthService().signUp(
-  _emailController.text.trim(),
-  _passwordController.text.trim(),
-  _nameController.text.trim(),
-);
+    final user = await AuthService().signUp(
+      email,
+      password,
+      name,
+    );
 
-setState(() => _isLoading = false);
+    if (!mounted) {
+      return;
+    }
 
-if (user != null) {
-  Navigator.pushReplacement(
-    context,
-    MaterialPageRoute(builder: (_) => const HomeScreen()),
-  );
-} else {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('Registration failed. Please try again.')),
-  );
-}
-  }
+    setState(() => _isLoading = false);
 
-    /*setState(() => _isLoading = true);
-    Future.delayed(const Duration(seconds: 2), () {
-      setState(() => _isLoading = false);
+    if (user != null) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
       );
-    });*/
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Registration failed. Please try again.'),
+      ),
+    );
   }
 
   @override
@@ -144,7 +139,7 @@ if (user != null) {
                           color: const Color(0xFF1F1F1F),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.08),
+                            color: Colors.white.withValues(alpha: 0.08),
                           ),
                         ),
                         child: const Icon(
@@ -185,7 +180,7 @@ if (user != null) {
                         'Join ClubHub with your\n@iiitm.ac.in email',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white.withOpacity(0.4),
+                          color: Colors.white.withValues(alpha: 0.4),
                           height: 1.6,
                         ),
                       ),
@@ -297,7 +292,7 @@ if (user != null) {
                             'Already have an account? ',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.white.withOpacity(0.35),
+                              color: Colors.white.withValues(alpha: 0.35),
                             ),
                           ),
                           GestureDetector(
@@ -333,7 +328,7 @@ if (user != null) {
       style: TextStyle(
         fontSize: 10,
         fontWeight: FontWeight.w600,
-        color: Colors.white.withOpacity(0.4),
+        color: Colors.white.withValues(alpha: 0.4),
         letterSpacing: 1.5,
       ),
     );
@@ -353,7 +348,7 @@ if (user != null) {
       decoration: BoxDecoration(
         color: const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
       ),
       child: TextField(
         controller: controller,
@@ -363,12 +358,12 @@ if (user != null) {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: TextStyle(
-            color: Colors.white.withOpacity(0.25),
+            color: Colors.white.withValues(alpha: 0.25),
             fontSize: 13,
           ),
           prefixIcon: Icon(
             icon,
-            color: Colors.white.withOpacity(0.3),
+            color: Colors.white.withValues(alpha: 0.3),
             size: 18,
           ),
           suffixIcon: isPassword
@@ -378,7 +373,7 @@ if (user != null) {
                     obscure
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
-                    color: Colors.white.withOpacity(0.3),
+                    color: Colors.white.withValues(alpha: 0.3),
                     size: 18,
                   ),
                 )

@@ -13,6 +13,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  // controls whether the password field hides the input
   bool _obscurePassword = true;
   bool _isLoading = false;
 
@@ -23,7 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -65,11 +66,14 @@ if (user != null) {
 }
   }
 
-  /* setState(() => _isLoading = true);
-    Future.delayed(const Duration(seconds: 2), () {
-      setState(() => _isLoading = false);
-    });*/
-  } //This was before making the changes i.e. the setState function above. It was just a dummy function to show the loading state for 2 seconds. Now, we will replace it with the actual authentication logic using Firebase Auth
+  /*
+    Previously we had a dummy loading routine:
+      setState(() => _isLoading = true);
+      Future.delayed(const Duration(seconds: 2), () {
+        setState(() => _isLoading = false);
+      });
+    This has since been replaced with the real authentication call above.
+  */
 
   @override
   Widget build(BuildContext context) {

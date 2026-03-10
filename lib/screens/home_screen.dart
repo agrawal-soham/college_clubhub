@@ -1,4 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../models/club_model.dart';
+import '../models/event_model.dart';
+import '../models/user_model.dart';
+import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
+import 'club_detail_screen.dart';
 import 'club_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -9,1091 +16,874 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // Track selected bottom nav tab
+  final AuthService _authService = AuthService();
+  final FirestoreService _firestoreService = FirestoreService();
+
+  final List<String> _categories = <String>[
+    'All',
+    'Technical',
+    'Cultural',
+    'Sports',
+    'Student Welfare',
+  ];
+
   int _selectedIndex = 0;
-  // Events data
-  final List<Map<String, dynamic>> _events = [
-    {
-      'id': 'hacksagon',
-      'title': 'Hacksagon',
-      'club': 'IEEE',
-      'clubId': 'ieee',
-      'clubName': 'IEEE',
-      'type': '36Hr Coding Competition',
-      'emoji': '💻',
-      'date': 'Mar 15',
-      'time': '9:00 AM',
-      'venue': 'CS Lab Block',
-      'gradient': [Color(0xFF050a1a), Color(0xFF1a2a6B)],
-    },
-    {
-      'id': 'striyochit',
-      'title': 'Striyochit',
-      'club': 'Rotaract',
-      'clubId': 'rotaract',
-      'clubName': 'Rotaract',
-      'type': 'Women\'s Day Event',
-      'emoji': '🌸',
-      'date': 'Mar 8',
-      'time': '10:00 AM',
-      'venue': 'College Auditorium',
-      'gradient': [Color(0xFF1a051a), Color(0xFF6B0F6B)],
-    },
-  ];
-  // ── Track selected category chip ──
   int _selectedCategory = 0;
-
-  // ── Simulate whether user has joined clubs ──
-  // true  = show clubs grid
-  // false = show empty state
-  // Later this will come from Firebase
-  bool _hasJoinedClubs = true;
-
-  // ── Category chips data ──
-  final List<Map<String, String>> _categories = [
-    {'icon': '🌐', 'label': 'All'},
-    {'icon': '💻', 'label': 'Technical'},
-    {'icon': '🎭', 'label': 'Cultural'},
-    {'icon': '⚽', 'label': 'Sports'},
-    {'icon': '🤝', 'label': 'Student Welfare'},
-  ];
-
-  // ── Clubs data ──
-  final List<Map<String, dynamic>> _clubs = [
-    {
-      'name': 'IEEE',
-      'emoji': '⚡',
-      'category': 'Technical',
-      'members': 85,
-      'role': 'Member',
-      'gradient': [Color(0xFF050a1a), Color(0xFF1a2a6B)],
-    },
-    // {
-    //   'name': 'ASAF',
-    //   'emoji': '🚀',
-    //   'category': 'Technical',
-    //   'members': 60,
-    //   'role': 'Member',
-    //   'gradient': [Color(0xFF0a0518), Color(0xFF1a0d3d)],
-    // },
-    {
-      'name': 'E-Cell',
-      'emoji': '💡',
-      'category': 'Technical',
-      'members': 72,
-      'role': 'Member',
-      'gradient': [Color(0xFF1a1a05), Color(0xFF3d3d0d)],
-    },
-    {
-      'name': 'Manchatantra',
-      'emoji': '🎭',
-      'category': 'Cultural',
-      'members': 48,
-      'role': 'Executive',
-      'gradient': [Color(0xFF1a0505), Color(0xFF6B0F0F)],
-    },
-    // {
-    //   'name': 'Beathoppers',
-    //   'emoji': '🎵',
-    //   'category': 'Cultural',
-    //   'members': 55,
-    //   'role': 'Member',
-    //   'gradient': [Color(0xFF0a0a05), Color(0xFF3d3d1a)],
-    // },
-    // {
-    //   'name': 'Rotaract',
-    //   'emoji': '🤝',
-    //   'category': 'Student Welfare',
-    //   'members': 90,
-    //   'role': 'Member',
-    //   'gradient': [Color(0xFF051a05), Color(0xFF1a6B1a)],
-    // },
-    {
-      'name': 'SGM',
-      'emoji': '🌟',
-      'category': 'Student Welfare',
-      'members': 65,
-      'role': 'Member',
-      'gradient': [Color(0xFF1a0d05), Color(0xFF6B3d0d)],
-    },
-  ];
-  // Announcements data
-  final List<Map<String, dynamic>> _announcements = [
-    {
-      'club': 'Manchatantra',
-      'emoji': '🎭',
-      'message':
-          'Rehearsals for the upcoming play start this Monday at 5PM in the Auditorium. All members must attend!',
-      'time': '2 hours ago',
-      'tag': 'Important',
-      'tagColor': Color(0xFFC0392B),
-    },
-    {
-      'club': 'IEEE',
-      'emoji': '⚡',
-      'message':
-          'Hacksagon registrations are now open! Register before March 10th. Limited seats available.',
-      'time': '5 hours ago',
-      'tag': 'Event',
-      'tagColor': Color(0xFF1a2a6B),
-    },
-    {
-      'club': 'E-Cell',
-      'emoji': '💡',
-      'message':
-          'Guest lecture on Startup Funding this Friday at 3PM. Open for all students!',
-      'time': 'Yesterday',
-      'tag': 'Lecture',
-      'tagColor': Color(0xFF3d3d0d),
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
+    final user = _authService.currentUser;
+    if (user == null) {
+      return const SizedBox.shrink();
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0D),
-
-      // ── BOTTOM NAVIGATION BAR ──
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF111111),
-          border: Border(
-            top: BorderSide(color: Colors.white.withOpacity(0.07), width: 1),
-          ),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (index) {
-            setState(() => _selectedIndex = index);
-          },
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          selectedItemColor: const Color(0xFFD4A017),
-          unselectedItemColor: const Color(0xFF555555),
-          selectedFontSize: 10,
-          unselectedFontSize: 10,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.groups_outlined),
-              activeIcon: Icon(Icons.groups),
-              label: 'Clubs',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.calendar_month_outlined),
-              activeIcon: Icon(Icons.calendar_month),
-              label: 'Events',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.campaign_outlined),
-              activeIcon: Icon(Icons.campaign),
-              label: 'Notices',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Profile',
-            ),
-          ],
-        ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _selectedIndex,
+        onTap: (index) => setState(() => _selectedIndex = index),
+        backgroundColor: const Color(0xFF111111),
+        type: BottomNavigationBarType.fixed,
+        selectedItemColor: const Color(0xFFD4A017),
+        unselectedItemColor: const Color(0xFF555555),
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.groups), label: 'Clubs'),
+          BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Events'),
+          BottomNavigationBarItem(icon: Icon(Icons.campaign), label: 'Notices'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+        ],
       ),
+      body: ValueListenableBuilder<int>(
+        valueListenable: _firestoreService.revision,
+        builder: (context, revision, child) {
+          switch (_selectedIndex) {
+            case 1:
+              return const ClubScreen();
+            case 2:
+              return _EventsTab(
+                firestoreService: _firestoreService,
+                categories: _categories,
+                selectedCategory: _categories[_selectedCategory],
+                onCategorySelected: (index) {
+                  setState(() => _selectedCategory = index);
+                },
+              );
+            case 3:
+              return _NoticesTab(firestoreService: _firestoreService);
+            case 4:
+              return _ProfileTab(
+                user: user,
+                authService: _authService,
+                firestoreService: _firestoreService,
+              );
+            case 0:
+            default:
+              return _DashboardTab(
+                user: user,
+                firestoreService: _firestoreService,
+                selectedCategory: _categories[_selectedCategory],
+                onCategorySelected: (index) {
+                  setState(() => _selectedCategory = index);
+                },
+                categories: _categories,
+                openClubs: () {
+                  setState(() => _selectedIndex = 1);
+                },
+              );
+          }
+        },
+      ),
+    );
+  }
+}
 
-      // ── END BOTTOM NAVIGATION BAR ──
-      body: _selectedIndex == 1
-          ? const ClubScreen()
-          : SafeArea(
-              child: Column(
-                children: [
-                  // ── HEADER ──
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
+class _DashboardTab extends StatelessWidget {
+  const _DashboardTab({
+    required this.user,
+    required this.firestoreService,
+    required this.selectedCategory,
+    required this.onCategorySelected,
+    required this.categories,
+    required this.openClubs,
+  });
+
+  final UserModel user;
+  final FirestoreService firestoreService;
+  final String selectedCategory;
+  final ValueChanged<int> onCategorySelected;
+  final List<String> categories;
+  final VoidCallback openClubs;
+
+  Future<_DashboardData> _loadData() async {
+    final clubs = await firestoreService.getUserClubs(user.uid);
+    final events = await firestoreService.getEventsByCategory(selectedCategory);
+    final notices = await firestoreService.getAnnouncements();
+    return _DashboardData(clubs: clubs, events: events, notices: notices);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<_DashboardData>(
+        future: _loadData(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+            );
+          }
+
+          final data = snapshot.data!;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                _Header(user: user),
+                const SizedBox(height: 16),
+                const _SearchCard(
+                  message:
+                      'Stay on top of club activity, notices, and upcoming events.',
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'Joined Clubs',
+                        value: '${data.clubs.length}',
+                      ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // Left — Greeting + Name
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Good Morning 🌅',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.white.withOpacity(0.5),
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              '<NAME>',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFD4A017),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Right — Bell + Avatar
-                        Row(
-                          children: [
-                            // Notification Bell
-                            Stack(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1F1F1F),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white.withOpacity(0.08),
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.notifications_outlined,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                                ),
-
-                                // Red dot
-                                Positioned(
-                                  top: 8,
-                                  right: 8,
-                                  child: Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFC0392B),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(width: 10),
-
-                            // Avatar
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0xFFD4A017),
-                                    Color(0xFF8B1A1A),
-                                  ],
-                                ),
-                              ),
-                              child: const Padding(
-                                padding: EdgeInsets.all(2),
-                                child: CircleAvatar(
-                                  backgroundColor: Color(0xFF1F1F1F),
-                                  child: Text(
-                                    'A',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _MetricCard(
+                        title: 'Upcoming',
+                        value: '${data.events.length}',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                _SectionTitle(
+                  title: 'My Clubs',
+                  actionLabel: 'Explore All',
+                  onTap: openClubs,
+                ),
+                const SizedBox(height: 12),
+                if (data.clubs.isEmpty)
+                  const _EmptyPanel(
+                    title: 'No clubs joined yet.',
+                    subtitle: 'Use the Clubs tab to explore societies.',
+                  )
+                else
+                  SizedBox(
+                    height: 124,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: data.clubs.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final club = data.clubs[index];
+                        return _ClubCard(club: club);
+                      },
                     ),
                   ),
-                  // ── END HEADER ──
+                const SizedBox(height: 24),
+                const _SectionTitle(title: 'Event Categories'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: categories.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final active = categories[index] == selectedCategory;
+                      return GestureDetector(
+                        onTap: () => onCategorySelected(index),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? const Color(0xFFD4A017)
+                                : const Color(0xFF1F1F1F),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Text(
+                            categories[index],
+                            style: TextStyle(
+                              color: active ? Colors.black : Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const _SectionTitle(title: 'Upcoming Events'),
+                const SizedBox(height: 12),
+                if (data.events.isEmpty)
+                  const _EmptyPanel(
+                    title: 'No events available.',
+                    subtitle: 'Try switching the category filter.',
+                  )
+                else
+                  ...data.events.map((event) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _EventTile(event: event),
+                      )),
+                const SizedBox(height: 24),
+                const _SectionTitle(title: 'Announcements'),
+                const SizedBox(height: 12),
+                ...data.notices.take(2).map((notice) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _NoticeTile(notice: notice),
+                    )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
-                  // ── SEARCH BAR ──
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 4,
-                    ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1F1F1F),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: Colors.white.withOpacity(0.07),
+class _EventsTab extends StatelessWidget {
+  const _EventsTab({
+    required this.firestoreService,
+    required this.categories,
+    required this.selectedCategory,
+    required this.onCategorySelected,
+  });
+
+  final FirestoreService firestoreService;
+  final List<String> categories;
+  final String selectedCategory;
+  final ValueChanged<int> onCategorySelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<List<Event>>(
+        future: firestoreService.getEventsByCategory(selectedCategory),
+        builder: (context, snapshot) {
+          final events = snapshot.data ?? <Event>[];
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const _SectionTitle(title: 'Events'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: categories.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final active = categories[index] == selectedCategory;
+                      return GestureDetector(
+                        onTap: () => onCategorySelected(index),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? const Color(0xFFD4A017)
+                                : const Color(0xFF1F1F1F),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Text(
+                            categories[index],
+                            style: TextStyle(
+                              color: active ? Colors.black : Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: events.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      return _EventTile(event: events[index]);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NoticesTab extends StatelessWidget {
+  const _NoticesTab({required this.firestoreService});
+
+  final FirestoreService firestoreService;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: firestoreService.getAnnouncements(),
+        builder: (context, snapshot) {
+          final notices = snapshot.data ?? <Map<String, dynamic>>[];
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            itemCount: notices.length + 1,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return const _SectionTitle(title: 'Notices');
+              }
+              return _NoticeTile(notice: notices[index - 1]);
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ProfileTab extends StatelessWidget {
+  const _ProfileTab({
+    required this.user,
+    required this.authService,
+    required this.firestoreService,
+  });
+
+  final UserModel user;
+  final AuthService authService;
+  final FirestoreService firestoreService;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<List<Club>>(
+        future: firestoreService.getUserClubs(user.uid),
+        builder: (context, snapshot) {
+          final clubs = snapshot.data ?? <Club>[];
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            children: <Widget>[
+              const _SectionTitle(title: 'Profile'),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1F1F1F),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: const Color(0xFFD4A017),
+                      child: Text(
+                        user.initials,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          // Search Icon
-                          Padding(
-                            padding: const EdgeInsets.only(left: 16),
-                            child: Icon(
-                              Icons.search,
-                              color: Colors.white.withOpacity(0.4),
-                              size: 20,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            user.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-
-                          // Search Text Field
-                          const Expanded(
-                            child: TextField(
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'Search clubs, events, members...',
-                                hintStyle: TextStyle(
-                                  color: Color(0xFF777777),
-                                  fontSize: 13,
-                                ),
-                                border: InputBorder.none,
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          // Filter Button
-                          GestureDetector(
-                            onTap: () {},
-                            child: Container(
-                              margin: const EdgeInsets.only(right: 10),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFFD4A017,
-                                ).withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: const Color(
-                                    0xFFD4A017,
-                                  ).withOpacity(0.25),
-                                ),
-                              ),
-                              child: const Text(
-                                'Filter',
-                                style: TextStyle(
-                                  color: Color(0xFFD4A017),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                          Text(
+                            user.email,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.6),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  // ── END SEARCH BAR ──
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...clubs.map((club) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _ClubListTile(club: club),
+                  )),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: authService.signOut,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFD4A017),
+                  side: const BorderSide(color: Color(0xFFD4A017)),
+                ),
+                child: const Text('Sign Out'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
 
-                  // ── CATEGORY CHIPS ──
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: _categories.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final isActive = _selectedCategory == index;
-                        return GestureDetector(
-                          onTap: () {
-                            setState(() => _selectedCategory = index);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: isActive
-                                  ? const LinearGradient(
-                                      colors: [
-                                        Color(0xFF8B1A1A),
-                                        Color(0xFFC0392B),
-                                      ],
-                                    )
-                                  : null,
-                              color: isActive ? null : const Color(0xFF1F1F1F),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isActive
-                                    ? Colors.transparent
-                                    : Colors.white.withOpacity(0.08),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  _categories[index]['icon']!,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  _categories[index]['label']!,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: isActive
-                                        ? Colors.white
-                                        : const Color(0xFF777777),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  // ── END CATEGORY CHIPS ──
+class _DashboardData {
+  const _DashboardData({
+    required this.clubs,
+    required this.events,
+    required this.notices,
+  });
 
-                  // ── MY CLUBS ──
-                  const SizedBox(height: 22),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // Section Title
-                        const Text(
-                          'My Clubs',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+  final List<Club> clubs;
+  final List<Event> events;
+  final List<Map<String, dynamic>> notices;
+}
 
-                        // Explore All
-                        GestureDetector(
-                          onTap: () {},
-                          child: const Text(
-                            'Explore All',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFFD4A017),
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+class _Header extends StatelessWidget {
+  const _Header({required this.user});
 
-                  // Clubs Grid OR Empty State
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _hasJoinedClubs
-                                // ── CLUBS GRID ──
-                                ? GridView.builder(
-                                    shrinkWrap: true,
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    gridDelegate:
-                                        const SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: 2,
-                                          crossAxisSpacing: 12,
-                                          mainAxisSpacing: 12,
-                                          childAspectRatio: 1.4,
-                                        ),
-                                    itemCount: _clubs.length,
-                                    itemBuilder: (context, index) {
-                                      // Club card
-                                      final club = _clubs[index];
-                                      final isExec =
-                                          club['role'] == 'Executive';
+  final UserModel user;
 
-                                      return GestureDetector(
-                                        onTap: () {},
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                              colors: List<Color>.from(
-                                                club['gradient'],
-                                              ),
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              18,
-                                            ),
-                                            border: Border.all(
-                                              color: Colors.white.withOpacity(
-                                                0.07,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(14),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                // Top row — role badge + emoji
-                                                Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment
-                                                          .spaceBetween,
-                                                  children: [
-                                                    // Role badge
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 8,
-                                                            vertical: 3,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: isExec
-                                                            ? const Color(
-                                                                0xFFD4A017,
-                                                              ).withOpacity(0.2)
-                                                            : Colors.white
-                                                                  .withOpacity(
-                                                                    0.08,
-                                                                  ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              10,
-                                                            ),
-                                                        border: Border.all(
-                                                          color: isExec
-                                                              ? const Color(
-                                                                  0xFFD4A017,
-                                                                ).withOpacity(
-                                                                  0.3,
-                                                                )
-                                                              : Colors.white
-                                                                    .withOpacity(
-                                                                      0.1,
-                                                                    ),
-                                                        ),
-                                                      ),
-                                                      child: Text(
-                                                        club['role'],
-                                                        style: TextStyle(
-                                                          fontSize: 9,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          color: isExec
-                                                              ? const Color(
-                                                                  0xFFD4A017,
-                                                                )
-                                                              : Colors.white
-                                                                    .withOpacity(
-                                                                      0.5,
-                                                                    ),
-                                                          letterSpacing: 0.5,
-                                                        ),
-                                                      ),
-                                                    ),
+  @override
+  Widget build(BuildContext context) {
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? 'Good Morning'
+        : hour < 17
+            ? 'Good Afternoon'
+            : 'Good Evening';
 
-                                                    // Emoji
-                                                    Text(
-                                                      club['emoji'],
-                                                      style: const TextStyle(
-                                                        fontSize: 26,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-
-                                                const Spacer(),
-
-                                                // Club name
-                                                Text(
-                                                  club['name'],
-                                                  style: const TextStyle(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-
-                                                const SizedBox(height: 3),
-
-                                                // Member count
-                                                Text(
-                                                  '${club['members']} members',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    color: Colors.white
-                                                        .withOpacity(0.4),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  )
-                                // ── EMPTY STATE ──
-                                : Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 40,
-                                      horizontal: 20,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF1F1F1F),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: Colors.white.withOpacity(0.07),
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        // Icon
-                                        Container(
-                                          width: 70,
-                                          height: 70,
-                                          decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFFD4A017,
-                                            ).withOpacity(0.1),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: const Color(
-                                                0xFFD4A017,
-                                              ).withOpacity(0.2),
-                                            ),
-                                          ),
-                                          child: const Icon(
-                                            Icons.group_outlined,
-                                            color: Color(0xFFD4A017),
-                                            size: 32,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 16),
-
-                                        // Title
-                                        const Text(
-                                          'You haven\'t joined any clubs yet!',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 8),
-
-                                        // Subtitle
-                                        Text(
-                                          'Explore and join clubs to see\nthem appear here',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.white.withOpacity(
-                                              0.4,
-                                            ),
-                                            height: 1.5,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 20),
-
-                                        // Explore Button
-                                        GestureDetector(
-                                          onTap: () {},
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 24,
-                                              vertical: 12,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              gradient: const LinearGradient(
-                                                colors: [
-                                                  Color(0xFF8B1A1A),
-                                                  Color(0xFFC0392B),
-                                                ],
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(25),
-                                            ),
-                                            child: const Text(
-                                              'Explore Clubs',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
-                                                letterSpacing: 0.5,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                            // ── UPCOMING EVENTS ──
-                            const SizedBox(height: 28),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Upcoming Events',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                GestureDetector(
-                                  onTap: () {},
-                                  child: const Text(
-                                    'View All',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFFD4A017),
-                                      letterSpacing: 1,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-
-                            SizedBox(
-                              height: 180,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: _events.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 14),
-                                itemBuilder: (context, index) {
-                                  final event = _events[index];
-                                  return GestureDetector(
-                                    onTap: () {},
-                                    child: Container(
-                                      width: 200,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: Colors.white.withOpacity(0.07),
-                                        ),
-                                      ),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          // Top colored section
-                                          Container(
-                                            height: 90,
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topLeft,
-                                                end: Alignment.bottomRight,
-                                                colors: List<Color>.from(
-                                                  event['gradient'],
-                                                ),
-                                              ),
-                                            ),
-                                            child: Stack(
-                                              children: [
-                                                // Faded emoji background
-                                                Positioned(
-                                                  right: -10,
-                                                  bottom: -10,
-                                                  child: Text(
-                                                    event['emoji'],
-                                                    style: TextStyle(
-                                                      fontSize: 70,
-                                                      color: Colors.white
-                                                          .withOpacity(0.15),
-                                                    ),
-                                                  ),
-                                                ),
-
-                                                // Date badge
-                                                Positioned(
-                                                  top: 10,
-                                                  right: 10,
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 4,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.black
-                                                          .withOpacity(0.4),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                    ),
-                                                    child: Text(
-                                                      event['date'],
-                                                      style: const TextStyle(
-                                                        fontSize: 10,
-                                                        color: Color(
-                                                          0xFFD4A017,
-                                                        ),
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-
-                                                // Emoji center
-                                                Center(
-                                                  child: Text(
-                                                    event['emoji'],
-                                                    style: const TextStyle(
-                                                      fontSize: 36,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-
-                                          // Bottom info section
-                                          Container(
-                                            color: const Color(0xFF1F1F1F),
-                                            padding: const EdgeInsets.all(10),
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                // Club name
-                                                Text(
-                                                  event['club'],
-                                                  style: const TextStyle(
-                                                    fontSize: 9,
-                                                    color: Color(0xFFD4A017),
-                                                    letterSpacing: 1.5,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-
-                                                const SizedBox(height: 3),
-
-                                                // Event title
-                                                Text(
-                                                  event['title'],
-                                                  style: const TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-
-                                                const SizedBox(height: 5),
-
-                                                // Time + venue
-                                                Row(
-                                                  children: [
-                                                    Icon(
-                                                      Icons.access_time,
-                                                      size: 10,
-                                                      color: Colors.white
-                                                          .withOpacity(0.4),
-                                                    ),
-                                                    const SizedBox(width: 3),
-                                                    Expanded(
-                                                      child: Text(
-                                                        '${event['time']} · ${event['venue']}',
-                                                        style: TextStyle(
-                                                          fontSize: 10,
-                                                          color: Colors.white
-                                                              .withOpacity(0.4),
-                                                        ),
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-
-                            // ── END UPCOMING EVENTS ──
-                            // ── ANNOUNCEMENTS ──
-                            const SizedBox(height: 28),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Announcements',
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                GestureDetector(
-                                  onTap: () {},
-                                  child: const Text(
-                                    'View All',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Color(0xFFD4A017),
-                                      letterSpacing: 1,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-
-                            ListView.separated(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: _announcements.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 10),
-                              itemBuilder: (context, index) {
-                                final a = _announcements[index];
-                                return Container(
-                                  padding: const EdgeInsets.all(14),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF1F1F1F),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: Colors.white.withOpacity(0.06),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      // Top row — club name + time
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          // Club emoji + name
-                                          Row(
-                                            children: [
-                                              Text(
-                                                a['emoji'],
-                                                style: const TextStyle(
-                                                  fontSize: 16,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                a['club'],
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-
-                                          // Time
-                                          Text(
-                                            a['time'],
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              color: Colors.white.withOpacity(
-                                                0.35,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-
-                                      const SizedBox(height: 8),
-
-                                      // Message
-                                      Text(
-                                        a['message'],
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.white.withOpacity(0.6),
-                                          height: 1.5,
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 10),
-
-                                      // Tag badge
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 4,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: (a['tagColor'] as Color)
-                                              .withOpacity(0.15),
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          border: Border.all(
-                                            color: (a['tagColor'] as Color)
-                                                .withOpacity(0.3),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          a['tag'],
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
-                                            color: (a['tagColor'] as Color)
-                                                .withOpacity(0.9),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-
-                            // ── END ANNOUNCEMENTS ──
-                            const SizedBox(height: 20),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // ── END MY CLUBS ──
-                ],
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              greeting,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.55),
+                fontSize: 12,
               ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              user.name,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFFD4A017),
+              ),
+            ),
+          ],
+        ),
+        CircleAvatar(
+          radius: 21,
+          backgroundColor: const Color(0xFFD4A017),
+          child: Text(
+            user.initials,
+            style: const TextStyle(
+              color: Colors.black,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
     );
+  }
+}
+
+class _SearchCard extends StatelessWidget {
+  const _SearchCard({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.search, color: Color(0xFFD4A017)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.72),
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.title,
+    required this.value,
+  });
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.55),
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({
+    required this.title,
+    this.actionLabel,
+    this.onTap,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (actionLabel != null)
+          GestureDetector(
+            onTap: onTap,
+            child: Text(
+              actionLabel!,
+              style: const TextStyle(
+                color: Color(0xFFD4A017),
+                fontSize: 11,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _EmptyPanel extends StatelessWidget {
+  const _EmptyPanel({
+    required this.title,
+    required this.subtitle,
+  });
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: <Widget>[
+          const Icon(Icons.info_outline, color: Color(0xFFD4A017), size: 28),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.58),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClubCard extends StatelessWidget {
+  const _ClubCard({required this.club});
+
+  final Club club;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (routeContext) => ClubDetailScreen(clubId: club.id),
+          ),
+        );
+      },
+      child: Container(
+        width: 170,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: _gradient(club.category)),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(club.emoji, style: const TextStyle(fontSize: 26)),
+            const Spacer(),
+            Text(
+              club.name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              club.role,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.7),
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EventTile extends StatelessWidget {
+  const _EventTile({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final time =
+        '${event.date.day}/${event.date.month} - ${event.date.hour.toString().padLeft(2, '0')}:${event.date.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: _gradient(event.category)),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Center(
+              child: Text(event.emoji, style: const TextStyle(fontSize: 22)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  event.title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${event.clubName} - $time',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.55),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  event.venue,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoticeTile extends StatelessWidget {
+  const _NoticeTile({required this.notice});
+
+  final Map<String, dynamic> notice;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            '${notice['emoji']} ${notice['club']}',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            notice['message'] as String,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.68),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClubListTile extends StatelessWidget {
+  const _ClubListTile({required this.club});
+
+  final Club club;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Text(club.emoji, style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              club.name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            club.role,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.55),
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+List<Color> _gradient(String category) {
+  switch (category) {
+    case 'Technical':
+      return const <Color>[Color(0xFF050A1A), Color(0xFF1A2A6B)];
+    case 'Cultural':
+      return const <Color>[Color(0xFF1A0505), Color(0xFF6B0F0F)];
+    case 'Sports':
+      return const <Color>[Color(0xFF071A05), Color(0xFF2C6B1A)];
+    case 'Student Welfare':
+      return const <Color>[Color(0xFF1A1205), Color(0xFF6B3D0D)];
+    default:
+      return const <Color>[Color(0xFF232323), Color(0xFF373737)];
   }
 }
