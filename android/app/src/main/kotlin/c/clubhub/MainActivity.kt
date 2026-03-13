@@ -1,4 +1,4 @@
-package com.example.college_clubhub
+package c.clubhub
 
 import io.flutter.embedding.android.FlutterActivity
 

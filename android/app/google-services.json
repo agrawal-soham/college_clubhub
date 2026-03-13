@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "53564857095",
+    "project_id": "clubhub-b0a8c",
+    "storage_bucket": "clubhub-b0a8c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:53564857095:android:33458fc0421d4246d203a2",
+        "android_client_info": {
+          "package_name": "c.clubhub"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "53564857095-4kbpet2je09u9bu0pvdhitk54mh2flkt.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIaaJuxjl-j_744MXWJn2aGRHu5bIP5ko"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "53564857095-4kbpet2je09u9bu0pvdhitk54mh2flkt.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
