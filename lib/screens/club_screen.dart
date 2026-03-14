@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'club_detail_screen.dart';
 class ClubScreen extends StatefulWidget {
   const ClubScreen({super.key});
 
@@ -249,8 +249,17 @@ class _ClubScreenState extends State<ClubScreen> {
   // ── CLUB CARD BUILDER ──
   Widget _buildClubCard(Map<String, dynamic> club) {
     return GestureDetector(
+      // onTap: () {
+      //   // TODO: Navigate to individual club screen
+
+      // },
       onTap: () {
-        // TODO: Navigate to individual club screen
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ClubDetailScreen(club: club),
+          ),
+        );
       },
       child: Container(
         decoration: BoxDecoration(
