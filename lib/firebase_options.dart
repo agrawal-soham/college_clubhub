@@ -26,12 +26,13 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_WEB_API_KEY',
-    appId: 'REPLACE_WITH_WEB_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_SENDER_ID',
-    projectId: 'REPLACE_WITH_PROJECT_ID',
-    authDomain: 'REPLACE_WITH_PROJECT_ID.firebaseapp.com',
-    storageBucket: 'REPLACE_WITH_PROJECT_ID.appspot.com',
+    apiKey: 'AIzaSyAAHUJ8iUTDYg3Vcb9Fpjv5HibgyYd6WS4',
+    appId: '1:53564857095:web:749d1fdb6f41fb4ed203a2',
+    messagingSenderId: '53564857095',
+    projectId: 'clubhub-b0a8c',
+    authDomain: 'clubhub-b0a8c.firebaseapp.com',
+    storageBucket: 'clubhub-b0a8c.firebasestorage.app',
+    measurementId: 'G-6CDDNECVZQ',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -43,21 +44,23 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_IOS_API_KEY',
-    appId: 'REPLACE_WITH_IOS_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_SENDER_ID',
-    projectId: 'REPLACE_WITH_PROJECT_ID',
-    storageBucket: 'REPLACE_WITH_PROJECT_ID.appspot.com',
-    iosBundleId: 'REPLACE_WITH_IOS_BUNDLE_ID',
+    apiKey: 'AIzaSyB3Enn16seyLKANUxfatHJTLek_jxsRbec',
+    appId: '1:53564857095:ios:7b8b297a16605645d203a2',
+    messagingSenderId: '53564857095',
+    projectId: 'clubhub-b0a8c',
+    storageBucket: 'clubhub-b0a8c.firebasestorage.app',
+    iosClientId: '53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com',
+    iosBundleId: 'com.example.collegeClubhub',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_MACOS_API_KEY',
-    appId: 'REPLACE_WITH_MACOS_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_SENDER_ID',
-    projectId: 'REPLACE_WITH_PROJECT_ID',
-    storageBucket: 'REPLACE_WITH_PROJECT_ID.appspot.com',
-    iosBundleId: 'REPLACE_WITH_MACOS_BUNDLE_ID',
+    apiKey: 'AIzaSyB3Enn16seyLKANUxfatHJTLek_jxsRbec',
+    appId: '1:53564857095:ios:7b8b297a16605645d203a2',
+    messagingSenderId: '53564857095',
+    projectId: 'clubhub-b0a8c',
+    storageBucket: 'clubhub-b0a8c.firebasestorage.app',
+    iosClientId: '53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com',
+    iosBundleId: 'com.example.collegeClubhub',
   );
 
   static const FirebaseOptions linux = FirebaseOptions(
@@ -69,10 +72,13 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_WINDOWS_API_KEY',
-    appId: 'REPLACE_WITH_WINDOWS_APP_ID',
-    messagingSenderId: 'REPLACE_WITH_SENDER_ID',
-    projectId: 'REPLACE_WITH_PROJECT_ID',
-    storageBucket: 'REPLACE_WITH_PROJECT_ID.appspot.com',
+    apiKey: 'AIzaSyAAHUJ8iUTDYg3Vcb9Fpjv5HibgyYd6WS4',
+    appId: '1:53564857095:web:74f623e64d1788afd203a2',
+    messagingSenderId: '53564857095',
+    projectId: 'clubhub-b0a8c',
+    authDomain: 'clubhub-b0a8c.firebaseapp.com',
+    storageBucket: 'clubhub-b0a8c.firebasestorage.app',
+    measurementId: 'G-6X9SCBWX78',
   );
+
 }
