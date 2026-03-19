@@ -19,4 +19,22 @@ class UserModel {
       avatarUrl: data['avatarUrl'] ?? '',
     );
   }
+
+  Map<String, dynamic> toMap() {
+    return {'name': name, 'email': email, 'avatarUrl': avatarUrl};
+  }
+
+  UserModel copyWith({
+    String? uid,
+    String? name,
+    String? email,
+    String? avatarUrl,
+  }) {
+    return UserModel(
+      uid: uid ?? this.uid,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+    );
+  }
 }

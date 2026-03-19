@@ -1,4 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
+import '../utils/app_formatters.dart';
 
 class Event {
   final String id;
@@ -8,8 +11,11 @@ class Event {
   final String clubName;
   final DateTime date;
   final String venue;
+  final String description;
+  final String tag;
+  final Color accentColor;
 
-  Event({
+  const Event({
     required this.id,
     required this.title,
     required this.emoji,
@@ -17,27 +23,48 @@ class Event {
     required this.clubName,
     required this.date,
     required this.venue,
+    required this.description,
+    required this.tag,
+    required this.accentColor,
   });
 
   factory Event.fromFirestore(Map<String, dynamic> data, String id) {
-    final dynamic rawDate = data['date'];
-    DateTime parsedDate;
-    if (rawDate is DateTime) {
-      parsedDate = rawDate;
-    } else if (rawDate is Timestamp) {
-      parsedDate = rawDate.toDate();
-    } else {
-      parsedDate = DateTime.fromMillisecondsSinceEpoch(0);
-    }
-
     return Event(
       id: id,
-      title: data['title'] ?? '',
-      emoji: data['emoji'] ?? '',
-      clubId: data['clubId'] ?? '',
-      clubName: data['clubName'] ?? '',
-      date: parsedDate,
-      venue: data['venue'] ?? '',
+      title: data['title']?.toString() ?? '',
+      emoji: data['emoji']?.toString() ?? '*',
+      clubId: data['clubId']?.toString() ?? '',
+      clubName: data['clubName']?.toString() ?? data['club']?.toString() ?? '',
+      date: _parseDate(data['date']),
+      venue: data['venue']?.toString() ?? data['location']?.toString() ?? '',
+      description: data['description']?.toString() ?? '',
+      tag:
+          data['tag']?.toString() ??
+          data['type']?.toString() ??
+          data['category']?.toString() ??
+          'Event',
+      accentColor: parseColor(
+        data['accentColor'] ?? data['color'],
+        fallback: const Color(0xFF1A2A6B),
+      ),
     );
+  }
+
+  bool get isPast => date.isBefore(DateTime.now());
+
+  String get shortDate => formatShortDate(date);
+
+  String get longDate => formatLongDate(date);
+
+  String get timeLabel => formatTime(date);
+
+  static DateTime _parseDate(dynamic rawDate) {
+    if (rawDate is DateTime) {
+      return rawDate;
+    }
+    if (rawDate is Timestamp) {
+      return rawDate.toDate();
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
   }
 }

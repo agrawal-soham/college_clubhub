@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+
+import '../models/club_model.dart';
+import '../services/firestore_service.dart';
 import 'club_detail_screen.dart';
+
 class ClubScreen extends StatefulWidget {
   const ClubScreen({super.key});
 
@@ -8,102 +12,23 @@ class ClubScreen extends StatefulWidget {
 }
 
 class _ClubScreenState extends State<ClubScreen> {
-  // ── All clubs data ──
-  final List<Map<String, dynamic>> _allClubs = [
-    // Technical
-    {
-      'name': 'IEEE',
-      'emoji': '\u26a1',
-      'category': 'Technical',
-      'members': 14,
-      'description':
-          'A vibrant technical community fostering innovation, research, and professional development',
-      'gradient': [Color(0xFF050a1a), Color(0xFF1a2a6B)],
-    },
-    {
-      'name': 'ASAF',
-      'emoji': '\ud83d\ude80',
-      'category': 'Technical',
-      'members': 60,
-      'description':
-          'Promotes technical expertise and managerial skills through a peer-learning environment',
-      'gradient': [Color(0xFF0a0518), Color(0xFF1a0d3d)],
-    },
-    {
-      'name': 'E-Cell',
-      'emoji': '\ud83d\udca1',
-      'category': 'Technical',
-      'members': 72,
-      'description': 'Entrepreneurship & startup culture',
-      'gradient': [Color(0xFF1a1a05), Color(0xFF3d3d0d)],
-    },
+  final FirestoreService _firestoreService = FirestoreService();
+  late Future<List<Club>> _clubsFuture;
 
-    // Cultural
-    {
-      'name': 'Manchatantra',
-      'emoji': '\ud83c\udfad',
-      'category': 'Cultural',
-      'members': 48,
-      'description': 'Theatre, drama & performing arts',
-      'gradient': [Color(0xFF1a0505), Color(0xFF6B0F0F)],
-    },
-    {
-      'name': 'Beathoppers',
-      'emoji': '\ud83c\udfb5',
-      'category': 'Cultural',
-      'members': 55,
-      'description': 'Dance Society',
-      'gradient': [Color(0xFF0a0a05), Color(0xFF3d3d1a)],
-    },
+  @override
+  void initState() {
+    super.initState();
+    _clubsFuture = _firestoreService.getAllClubs();
+  }
 
-    // Student Welfare
-    {
-      'name': 'Rotaract',
-      'emoji': '\ud83e\udd1d',
-      'category': 'Student Welfare',
-      'members': 90,
-      'description': 'Community service & social impact',
-      'gradient': [Color(0xFF051a05), Color(0xFF1a6B1a)],
-    },
-    {
-      'name': 'SGM',
-      'emoji': '\ud83c\udf1f',
-      'category': 'Student Welfare',
-      'members': 65,
-      'description': 'Student Gyan Movement',
-      'gradient': [Color(0xFF1a0d05), Color(0xFF6B3d0d)],
-    },
-
-    // Others
-    {
-      'name': 'Hindi Club',
-      'emoji': '\ud83d\udcdd',
-      'category': 'Others',
-      'members': 40,
-      'description': 'Hindi language & literature',
-      'gradient': [Color(0xFF1a0a05), Color(0xFF4a2a0a)],
-    },
-  ];
-
-  // ── Category colors ──
-  final Map<String, Color> _categoryColors = {
-    'Technical': Color(0xFF1a2a6B),
-    'Cultural': Color(0xFF6B0F0F),
-    'Student Welfare': Color(0xFF1a6B1a),
-    'Others': Color(0xFF4a2a0a),
-  };
-
-  // ── Category emojis ──
-  final Map<String, String> _categoryEmojis = {
-    'Technical': '\ud83d\udcbb',
-    'Cultural': '\ud83c\udfad',
-    'Student Welfare': '\ud83e\udd1d',
-    'Others': '\ud83d\udccc',
-  };
-
-  // ── Get clubs by category ──
-  List<Map<String, dynamic>> _getClubsByCategory(String category) {
-    return _allClubs.where((c) => c['category'] == category).toList();
+  Future<void> _refreshClubs() async {
+    final future = _firestoreService.getAllClubs();
+    setState(() {
+      _clubsFuture = future;
+    });
+    try {
+      await future;
+    } catch (_) {}
   }
 
   @override
@@ -111,102 +36,110 @@ class _ClubScreenState extends State<ClubScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D0D),
       body: SafeArea(
-        child: Column(
-          children: [
-            // ── HEADER ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: FutureBuilder<List<Club>>(
+          future: _clubsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+              );
+            }
+
+            if (snapshot.hasError) {
+              return _buildErrorState();
+            }
+
+            final clubs = snapshot.data ?? <Club>[];
+            final grouped = _groupByCategory(clubs);
+
+            return RefreshIndicator(
+              color: const Color(0xFFD4A017),
+              onRefresh: _refreshClubs,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                 children: [
-                  const Text(
-                    'All Clubs',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD4A017).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFFD4A017).withOpacity(0.3),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'All Clubs',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      '${_allClubs.length} Clubs',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFFD4A017),
-                        fontWeight: FontWeight.w600,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD4A017).withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFFD4A017).withOpacity(0.3),
+                          ),
+                        ),
+                        child: Text(
+                          '${clubs.length} Clubs',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFFD4A017),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
+                  const SizedBox(height: 18),
+                  if (clubs.isEmpty)
+                    _buildEmptyState()
+                  else
+                    ...grouped.entries.map(
+                      (entry) => _buildCategorySection(entry.key, entry.value),
+                    ),
                 ],
               ),
-            ),
-            // ── END HEADER ──
-
-            // ── SCROLLABLE CONTENT ──
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ...[
-                      'Technical',
-                      'Cultural',
-                      'Student Welfare',
-                      'Others',
-                    ].map((category) => _buildCategorySection(category)),
-
-                    const SizedBox(height: 20),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  // ── CATEGORY SECTION BUILDER ──
-  Widget _buildCategorySection(String category) {
-    final clubs = _getClubsByCategory(category);
-    final color = _categoryColors[category] ?? const Color(0xFF333333);
-    final emoji = _categoryEmojis[category] ?? '\ud83d\udccc';
+  Map<String, List<Club>> _groupByCategory(List<Club> clubs) {
+    final grouped = <String, List<Club>>{};
+    for (final club in clubs) {
+      grouped.putIfAbsent(club.category, () => <Club>[]).add(club);
+    }
+    for (final entry in grouped.values) {
+      entry.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+    }
+    return grouped;
+  }
 
-    // Skip empty categories
-    if (clubs.isEmpty) return const SizedBox.shrink();
-
+  Widget _buildCategorySection(String category, List<Club> clubs) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 24),
-
-        // Category header
+        const SizedBox(height: 20),
         Row(
           children: [
             Container(
               width: 4,
               height: 20,
               decoration: BoxDecoration(
-                color: color,
+                color: clubs.first.cardGradient.last,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
             const SizedBox(width: 10),
-            Text(emoji, style: const TextStyle(fontSize: 16)),
-            const SizedBox(width: 6),
             Text(
               category,
               style: const TextStyle(
@@ -225,9 +158,7 @@ class _ClubScreenState extends State<ClubScreen> {
             ),
           ],
         ),
-
         const SizedBox(height: 14),
-
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -238,36 +169,23 @@ class _ClubScreenState extends State<ClubScreen> {
             childAspectRatio: 1.3,
           ),
           itemCount: clubs.length,
-          itemBuilder: (context, index) {
-            return _buildClubCard(clubs[index]);
-          },
+          itemBuilder: (context, index) => _buildClubCard(clubs[index]),
         ),
       ],
     );
   }
 
-  // ── CLUB CARD BUILDER ──
-  Widget _buildClubCard(Map<String, dynamic> club) {
+  Widget _buildClubCard(Club club) {
     return GestureDetector(
-      // onTap: () {
-      //   // TODO: Navigate to individual club screen
-
-      // },
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => ClubDetailScreen(club: club),
-          ),
+          MaterialPageRoute(builder: (_) => ClubDetailScreen(club: club)),
         );
       },
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: List<Color>.from(club['gradient']),
-          ),
+          gradient: LinearGradient(colors: club.cardGradient),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Colors.white.withOpacity(0.07)),
         ),
@@ -279,7 +197,7 @@ class _ClubScreenState extends State<ClubScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(club['emoji'], style: const TextStyle(fontSize: 28)),
+                  Text(club.emoji, style: const TextStyle(fontSize: 28)),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -288,53 +206,117 @@ class _ClubScreenState extends State<ClubScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withOpacity(0.1)),
                     ),
                     child: Text(
-                      club['category'],
+                      club.category,
                       style: TextStyle(
                         fontSize: 8,
-                        color: Colors.white.withOpacity(0.6),
+                        color: Colors.white.withOpacity(0.7),
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.3,
                       ),
                     ),
                   ),
                 ],
               ),
-
               const Spacer(),
-
               Text(
-                club['name'],
+                club.name,
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
               ),
-
               const SizedBox(height: 3),
-
-              Row(
-                children: [
-                  Icon(
-                    Icons.people_outline,
-                    size: 11,
-                    color: Colors.white.withOpacity(0.4),
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    '${club['members']} members',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.white.withOpacity(0.4),
-                    ),
-                  ),
-                ],
+              Text(
+                '${club.memberCount} members',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: Colors.white.withOpacity(0.45),
+                ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F1F1F),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.07)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.groups_outlined, size: 42, color: Color(0xFFD4A017)),
+          const SizedBox(height: 16),
+          const Text(
+            'No clubs found.',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Add club documents to Firestore to populate this screen.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.white.withOpacity(0.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              color: Color(0xFFD4A017),
+              size: 46,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Could not load clubs.',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Please verify the clubs collection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.55),
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton(
+              onPressed: _refreshClubs,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD4A017),
+                foregroundColor: Colors.black,
+              ),
+              child: const Text('Retry'),
+            ),
+          ],
         ),
       ),
     );
