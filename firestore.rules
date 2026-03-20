@@ -352,20 +352,7 @@ service cloud.firestore {
     }
 
     function clubSelfJoinCounterUpdateIsValid(clubId) {
-      return request.resource.data.name == resource.data.name &&
-          request.resource.data.emoji == resource.data.emoji &&
-          request.resource.data.category == resource.data.category &&
-          request.resource.data.description == resource.data.description &&
-          request.resource.data.tagline == resource.data.tagline &&
-          request.resource.data.founded == resource.data.founded &&
-          request.resource.data.faculty == resource.data.faculty &&
-          request.resource.data.location == resource.data.location &&
-          request.resource.data.cardGradient == resource.data.cardGradient &&
-          request.resource.data.bannerGradient == resource.data.bannerGradient &&
-          request.resource.data.createdBy == resource.data.createdBy &&
-          request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedBy == resource.data.updatedBy &&
-          request.resource.data.updatedAt == resource.data.updatedAt &&
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly(['memberCount']) &&
           request.resource.data.memberCount == resource.data.memberCount + 1 &&
           !membershipExists(clubId, request.auth.uid) &&
           membershipExistsAfter(clubId, request.auth.uid) &&
@@ -374,20 +361,7 @@ service cloud.firestore {
     }
 
     function clubSelfLeaveCounterUpdateIsValid(clubId) {
-      return request.resource.data.name == resource.data.name &&
-          request.resource.data.emoji == resource.data.emoji &&
-          request.resource.data.category == resource.data.category &&
-          request.resource.data.description == resource.data.description &&
-          request.resource.data.tagline == resource.data.tagline &&
-          request.resource.data.founded == resource.data.founded &&
-          request.resource.data.faculty == resource.data.faculty &&
-          request.resource.data.location == resource.data.location &&
-          request.resource.data.cardGradient == resource.data.cardGradient &&
-          request.resource.data.bannerGradient == resource.data.bannerGradient &&
-          request.resource.data.createdBy == resource.data.createdBy &&
-          request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedBy == resource.data.updatedBy &&
-          request.resource.data.updatedAt == resource.data.updatedAt &&
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly(['memberCount']) &&
           request.resource.data.memberCount == resource.data.memberCount - 1 &&
           request.resource.data.memberCount >= 0 &&
           membershipExists(clubId, request.auth.uid) &&

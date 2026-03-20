@@ -79,7 +79,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
       }
 
       _showSnackBar(wasMember ? 'You left the club.' : 'You joined the club.');
-    } catch (_) {
+    } catch (e, stackTrace) {
+      debugPrint('Membership action failed: $e');
+      debugPrint('Stack trace: $stackTrace');
       memberships.setOptimisticRole(clubId: clubId, role: previousRole);
       _showSnackBar(
         wasMember ? 'Could not leave the club.' : 'Could not join the club.',

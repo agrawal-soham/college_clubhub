@@ -425,33 +425,33 @@ class FirestoreService {
         .where((member) => member.role.toLowerCase() == 'executive')
         .length;
 
-    await _db.runTransaction((transaction) async {
-      final membershipSnapshot = await transaction.get(membershipRef);
-      if (!membershipSnapshot.exists) {
-        throw StateError('Membership does not exist.');
-      }
+    final membershipSnapshot = await membershipRef.get();
+    if (!membershipSnapshot.exists) {
+      throw StateError('Membership does not exist.');
+    }
 
-      final memberSnapshot = await transaction.get(memberRef);
-      if (!memberSnapshot.exists) {
-        throw StateError('Club member does not exist.');
-      }
+    final memberSnapshot = await memberRef.get();
+    if (!memberSnapshot.exists) {
+      throw StateError('Club member does not exist.');
+    }
 
-      final currentRole =
-          membershipSnapshot.data()?['role']?.toString().trim() ?? 'Member';
-      final normalizedCurrentRole = _normalizeRole(currentRole);
-      if (normalizedCurrentRole == normalizedRole) {
-        return;
-      }
+    final currentRole =
+        membershipSnapshot.data()?['role']?.toString().trim() ?? 'Member';
+    final normalizedCurrentRole = _normalizeRole(currentRole);
+    if (normalizedCurrentRole == normalizedRole) {
+      return;
+    }
 
-      if (normalizedCurrentRole == 'Executive' &&
-          normalizedRole == 'Member' &&
-          executiveCount <= 1) {
-        throw StateError('A club must have at least one executive.');
-      }
+    if (normalizedCurrentRole == 'Executive' &&
+        normalizedRole == 'Member' &&
+        executiveCount <= 1) {
+      throw StateError('A club must have at least one executive.');
+    }
 
-      transaction.update(membershipRef, {'role': normalizedRole});
-      transaction.update(memberRef, {'role': normalizedRole});
-    });
+    final batch = _db.batch();
+    batch.update(membershipRef, {'role': normalizedRole});
+    batch.update(memberRef, {'role': normalizedRole});
+    await batch.commit();
   }
 
   Future<void> joinClub({
@@ -470,48 +470,48 @@ class FirestoreService {
     final membershipRef = _db.collection('memberships').doc(membershipId);
     final userRef = _db.collection('users').doc(normalizedActorUid);
 
-    await _db.runTransaction((transaction) async {
-      final clubSnapshot = await transaction.get(clubRef);
-      if (!clubSnapshot.exists) {
-        throw StateError('Club does not exist.');
-      }
+    final clubSnapshot = await clubRef.get();
+    if (!clubSnapshot.exists) {
+      throw StateError('Club does not exist.');
+    }
 
-      final membershipSnapshot = await transaction.get(membershipRef);
-      if (membershipSnapshot.exists) {
-        throw StateError('User is already a member of this club.');
-      }
+    final membershipSnapshot = await membershipRef.get();
+    if (membershipSnapshot.exists) {
+      throw StateError('User is already a member of this club.');
+    }
 
-      final memberSnapshot = await transaction.get(memberRef);
-      if (memberSnapshot.exists) {
-        throw StateError('User already exists in the club members list.');
-      }
+    final memberSnapshot = await memberRef.get();
+    if (memberSnapshot.exists) {
+      throw StateError('User already exists in the club members list.');
+    }
 
-      final userSnapshot = await transaction.get(userRef);
-      if (!userSnapshot.exists) {
-        throw StateError('User profile does not exist.');
-      }
+    final userSnapshot = await userRef.get();
+    if (!userSnapshot.exists) {
+      throw StateError('User profile does not exist.');
+    }
 
-      final userData = userSnapshot.data() as Map<String, dynamic>;
-      final memberName = _requireTrimmedValue(
-        userData['name']?.toString() ?? '',
-        fieldName: 'memberName',
-      );
-      final memberBranch = (userData['branch']?.toString() ?? '').trim();
+    final userData = userSnapshot.data() as Map<String, dynamic>;
+    final memberName = _requireTrimmedValue(
+      userData['name']?.toString() ?? '',
+      fieldName: 'memberName',
+    );
+    final memberBranch = (userData['branch']?.toString() ?? '').trim();
 
-      transaction.set(
-        membershipRef,
-        JoinClubRequest(clubId: clubId, role: role).toMembershipFirestore(
-          actorUid: normalizedActorUid,
-        ),
-      );
-      transaction.set(memberRef, {
-        'name': memberName,
-        'role': role,
-        'avatar': _avatarFromName(memberName),
-        'branch': memberBranch,
-      });
-      transaction.update(clubRef, {'memberCount': FieldValue.increment(1)});
+    final batch = _db.batch();
+    batch.set(
+      membershipRef,
+      JoinClubRequest(clubId: clubId, role: role).toMembershipFirestore(
+        actorUid: normalizedActorUid,
+      ),
+    );
+    batch.set(memberRef, {
+      'name': memberName,
+      'role': role,
+      'avatar': _avatarFromName(memberName),
+      'branch': memberBranch,
     });
+    batch.update(clubRef, {'memberCount': FieldValue.increment(1)});
+    await batch.commit();
   }
 
   Future<void> leaveClub({
@@ -528,26 +528,26 @@ class FirestoreService {
     final memberRef = clubRef.collection('members').doc(normalizedActorUid);
     final membershipRef = _db.collection('memberships').doc(membershipId);
 
-    await _db.runTransaction((transaction) async {
-      final clubSnapshot = await transaction.get(clubRef);
-      if (!clubSnapshot.exists) {
-        throw StateError('Club does not exist.');
-      }
+    final clubSnapshot = await clubRef.get();
+    if (!clubSnapshot.exists) {
+      throw StateError('Club does not exist.');
+    }
 
-      final membershipSnapshot = await transaction.get(membershipRef);
-      if (!membershipSnapshot.exists) {
-        throw StateError('User is not a member of this club.');
-      }
+    final membershipSnapshot = await membershipRef.get();
+    if (!membershipSnapshot.exists) {
+      throw StateError('User is not a member of this club.');
+    }
 
-      final memberSnapshot = await transaction.get(memberRef);
-      if (!memberSnapshot.exists) {
-        throw StateError('User is not listed in the club members list.');
-      }
+    final memberSnapshot = await memberRef.get();
+    if (!memberSnapshot.exists) {
+      throw StateError('User is not listed in the club members list.');
+    }
 
-      transaction.delete(membershipRef);
-      transaction.delete(memberRef);
-      transaction.update(clubRef, {'memberCount': FieldValue.increment(-1)});
-    });
+    final batch = _db.batch();
+    batch.delete(membershipRef);
+    batch.delete(memberRef);
+    batch.update(clubRef, {'memberCount': FieldValue.increment(-1)});
+    await batch.commit();
   }
 
   Future<Club?> getClubById(String clubId) async {
