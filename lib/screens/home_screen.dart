@@ -1,12 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/announcement_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
 import '../models/home_data_model.dart';
 import '../models/user_model.dart';
+import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../widgets/role_gate.dart';
+import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
 import 'profile_screen.dart';
@@ -54,6 +58,42 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await future;
     } catch (_) {}
+  }
+
+  Future<void> _openAnnouncementForm(Announcement announcement) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: AnnouncementFormScreen(
+            clubId: announcement.clubId,
+            clubName: announcement.clubName,
+            defaultEmoji: announcement.emoji,
+            existingAnnouncement: announcement,
+          ),
+        ),
+      ),
+    );
+
+    if (result != null) {
+      await _refreshHome();
+      if (mounted) {
+        final message = switch (result) {
+          'created' => 'Announcement created.',
+          'updated' => 'Announcement updated.',
+          'deleted' => 'Announcement deleted.',
+          _ => 'Announcement changed.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: const Color(0xFF1F1F1F),
+          ),
+        );
+      }
+    }
   }
 
   String _resolveDisplayName(UserModel? profile) {
@@ -311,11 +351,22 @@ class _HomeScreenState extends State<HomeScreen> {
         final isExecutive = club.role.toLowerCase() == 'executive';
 
         return GestureDetector(
-          onTap: () {
-            Navigator.push(
+          onTap: () async {
+            final memberships = context.read<UserMembershipProvider>();
+            final result = await Navigator.push<String>(
               context,
-              MaterialPageRoute(builder: (_) => ClubDetailScreen(club: club)),
+              MaterialPageRoute(
+                builder: (_) =>
+                    ChangeNotifierProvider<UserMembershipProvider>.value(
+                      value: memberships,
+                      child: ClubDetailScreen(club: club),
+                    ),
+              ),
             );
+
+            if (result != null) {
+              await _refreshHome();
+            }
           },
           child: Container(
             decoration: BoxDecoration(
@@ -537,29 +588,53 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Text(
+                            announcement.emoji,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              announcement.clubName,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          announcement.emoji,
-                          style: const TextStyle(fontSize: 16),
+                          announcement.relativeTime,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Colors.white.withOpacity(0.35),
+                          ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          announcement.clubName,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                        RoleGate(
+                          clubId: announcement.clubId,
+                          requiredRole: AccessRole.executive,
+                          child: IconButton(
+                            onPressed: () => _openAnnouncementForm(announcement),
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                            visualDensity: VisualDensity.compact,
                           ),
                         ),
                       ],
-                    ),
-                    Text(
-                      announcement.relativeTime,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.white.withOpacity(0.35),
-                      ),
                     ),
                   ],
                 ),

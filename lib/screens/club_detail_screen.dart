@@ -1,10 +1,18 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/club_detail_model.dart';
 import '../models/club_member_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
+import '../models/requests/join_club_request.dart';
+import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import 'announcement_form_screen.dart';
+import 'club_settings_screen.dart';
+import 'event_form_screen.dart';
+import '../widgets/role_gate.dart';
 
 class ClubDetailScreen extends StatefulWidget {
   final Club club;
@@ -18,6 +26,7 @@ class ClubDetailScreen extends StatefulWidget {
 class _ClubDetailScreenState extends State<ClubDetailScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   late Future<ClubDetailData> _detailFuture;
+  bool _isMembershipActionInProgress = false;
 
   @override
   void initState() {
@@ -33,6 +42,163 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     try {
       await future;
     } catch (_) {}
+  }
+
+  Future<void> _handleMembershipAction(String clubId) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _showSnackBar('Please log in to manage club membership.', isError: true);
+      return;
+    }
+
+    final memberships = context.read<UserMembershipProvider>();
+    final wasMember = memberships.isMember(clubId);
+    final previousRole = memberships.roleInClub(clubId);
+
+    setState(() => _isMembershipActionInProgress = true);
+    memberships.setOptimisticRole(
+      clubId: clubId,
+      role: wasMember ? null : 'Member',
+    );
+
+    try {
+      if (wasMember) {
+        await _firestoreService.leaveClub(actorUid: user.uid, clubId: clubId);
+      } else {
+        await _firestoreService.joinClub(
+          actorUid: user.uid,
+          request: JoinClubRequest(clubId: clubId),
+        );
+      }
+
+      await memberships.refresh();
+      await _refresh();
+
+      if (!mounted) {
+        return;
+      }
+
+      _showSnackBar(wasMember ? 'You left the club.' : 'You joined the club.');
+    } catch (_) {
+      memberships.setOptimisticRole(clubId: clubId, role: previousRole);
+      _showSnackBar(
+        wasMember ? 'Could not leave the club.' : 'Could not join the club.',
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isMembershipActionInProgress = false);
+      }
+    }
+  }
+
+  Future<void> _openEventForm({
+    required Club club,
+    Event? event,
+  }) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: EventFormScreen(
+            clubId: club.id,
+            clubName: club.name,
+            defaultEmoji: club.emoji,
+            existingEvent: event,
+          ),
+        ),
+      ),
+    );
+
+    if (result != null) {
+      await _refresh();
+      if (mounted) {
+        final message = switch (result) {
+          'created' => 'Event created.',
+          'updated' => 'Event updated.',
+          'deleted' => 'Event deleted.',
+          _ => 'Event changed.',
+        };
+        _showSnackBar(message);
+      }
+    }
+  }
+
+  Future<void> _openAnnouncementForm({required Club club}) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: AnnouncementFormScreen(
+            clubId: club.id,
+            clubName: club.name,
+            defaultEmoji: club.emoji,
+          ),
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      final message = switch (result) {
+        'created' => 'Announcement created.',
+        'updated' => 'Announcement updated.',
+        'deleted' => 'Announcement deleted.',
+        _ => 'Announcement changed.',
+      };
+      _showSnackBar(message);
+    }
+  }
+
+  Future<void> _openSettings({required Club club}) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: ClubSettingsScreen(clubId: club.id, initialClub: club),
+        ),
+      ),
+    );
+
+    if (result == null) {
+      return;
+    }
+
+    if (result == 'deleted') {
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, 'deleted');
+      return;
+    }
+
+    await _refresh();
+
+    if (!mounted) {
+      return;
+    }
+
+    _showSnackBar('Club settings updated.');
+  }
+
+  void _showSnackBar(String message, {bool isError = false}) {
+    if (!mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError
+            ? const Color(0xFF8B1A1A)
+            : const Color(0xFF1F1F1F),
+      ),
+    );
   }
 
   @override
@@ -63,6 +229,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                     upcomingEvents: const <Event>[],
                     pastEvents: const <Event>[],
                   );
+              final memberships = context.watch<UserMembershipProvider>();
 
               return Column(
                 children: [
@@ -73,7 +240,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                       onRefresh: _refresh,
                       child: Column(
                         children: [
-                          _buildHero(detail),
+                          _buildHero(detail, memberships),
                           Container(
                             color: const Color(0xFF111111),
                             child: const TabBar(
@@ -102,10 +269,13 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                                   _buildMembersTab(detail.members),
                                 ),
                                 _buildScrollChild(
-                                  _buildUpcomingTab(detail.upcomingEvents),
+                                  _buildUpcomingTab(
+                                    detail.club,
+                                    detail.upcomingEvents,
+                                  ),
                                 ),
                                 _buildScrollChild(
-                                  _buildPastTab(detail.pastEvents),
+                                  _buildPastTab(detail.club, detail.pastEvents),
                                 ),
                               ],
                             ),
@@ -124,6 +294,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
   }
 
   Widget _buildTopBar(BuildContext context, Club club) {
+    final memberships = context.watch<UserMembershipProvider>();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Row(
@@ -157,6 +328,27 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (memberships.isAppAdmin || memberships.isAppExecutive)
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: GestureDetector(
+                onTap: () => _openSettings(club: club),
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F1F1F),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white.withOpacity(0.08)),
+                  ),
+                  child: const Icon(
+                    Icons.settings_outlined,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ),
           GestureDetector(
             onTap: _refresh,
             child: Container(
@@ -175,9 +367,18 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildHero(ClubDetailData detail) {
+  Widget _buildHero(
+    ClubDetailData detail,
+    UserMembershipProvider memberships,
+  ) {
     final club = detail.club;
-
+    final role = memberships.roleInClub(club.id);
+    final isMember = memberships.isMember(club.id);
+    final roleLabel = memberships.isAppExecutive
+        ? 'App Executive'
+        : memberships.isAppAdmin
+        ? 'Club Admin'
+        : role ?? 'Not Joined';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -216,6 +417,89 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               _buildHeroStat('Members', '${club.memberCount}'),
               _buildHeroStat('Upcoming', '${detail.upcomingEvents.length}'),
               _buildHeroStat('Past', '${detail.pastEvents.length}'),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.22),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withOpacity(0.12)),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              ElevatedButton(
+                onPressed: _isMembershipActionInProgress
+                    ? null
+                    : () => _handleMembershipAction(club.id),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isMember
+                      ? Colors.white.withOpacity(0.12)
+                      : const Color(0xFFD4A017),
+                  foregroundColor: isMember ? Colors.white : Colors.black,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+                child: _isMembershipActionInProgress
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: isMember ? Colors.white : Colors.black,
+                        ),
+                      )
+                    : Text(isMember ? 'LEAVE CLUB' : 'JOIN CLUB'),
+              ),
+              RoleGate(
+                clubId: club.id,
+                requiredRole: AccessRole.executive,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openEventForm(club: club),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withOpacity(0.2)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  label: const Text('ADD EVENT'),
+                ),
+              ),
+              RoleGate(
+                clubId: club.id,
+                requiredRole: AccessRole.executive,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openAnnouncementForm(club: club),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withOpacity(0.2)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  icon: const Icon(Icons.campaign_outlined, size: 18),
+                  label: const Text('ADD NOTICE'),
+                ),
+              ),
             ],
           ),
         ],
@@ -327,7 +611,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
         if (upcomingEvents.isEmpty)
           _buildEmptyState('No upcoming events for this club.')
         else
-          ...upcomingEvents.take(3).map(_buildUpcomingEventCard),
+          ...upcomingEvents.take(3).map(
+            (event) => _buildUpcomingEventCard(club, event),
+          ),
       ],
     );
   }
@@ -343,25 +629,29 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildUpcomingTab(List<Event> events) {
+  Widget _buildUpcomingTab(Club club, List<Event> events) {
     if (events.isEmpty) {
       return _buildEmptyState('No upcoming events.');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: events.map(_buildUpcomingEventCard).toList(),
+      children: events
+          .map((event) => _buildUpcomingEventCard(club, event))
+          .toList(),
     );
   }
 
-  Widget _buildPastTab(List<Event> events) {
+  Widget _buildPastTab(Club club, List<Event> events) {
     if (events.isEmpty) {
       return _buildEmptyState('No past events recorded.');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: events.map(_buildPastEventCard).toList(),
+      children: events
+          .map((event) => _buildPastEventCard(club, event))
+          .toList(),
     );
   }
 
@@ -513,7 +803,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildUpcomingEventCard(Event event) {
+  Widget _buildUpcomingEventCard(Club club, Event event) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -591,13 +881,21 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 ],
               ),
             ),
+            RoleGate(
+              clubId: club.id,
+              requiredRole: AccessRole.executive,
+              child: IconButton(
+                onPressed: () => _openEventForm(club: club, event: event),
+                icon: const Icon(Icons.edit_outlined, color: Colors.white),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildPastEventCard(Event event) {
+  Widget _buildPastEventCard(Club club, Event event) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -610,7 +908,6 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Text(
@@ -628,6 +925,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 style: TextStyle(
                   fontSize: 10,
                   color: Colors.white.withOpacity(0.45),
+                ),
+              ),
+              RoleGate(
+                clubId: club.id,
+                requiredRole: AccessRole.executive,
+                child: IconButton(
+                  onPressed: () => _openEventForm(club: club, event: event),
+                  icon: const Icon(Icons.edit_outlined, color: Colors.white),
                 ),
               ),
             ],

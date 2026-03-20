@@ -9,28 +9,539 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function userExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function membershipDoc(clubId, uid) {
+      return get(
+        /databases/$(database)/documents/memberships/$(clubId + "_" + uid)
+      );
+    }
+
+    function membershipExists(clubId, uid) {
+      return exists(
+        /databases/$(database)/documents/memberships/$(clubId + "_" + uid)
+      );
+    }
+
+    function membershipExistsAfter(clubId, uid) {
+      return existsAfter(
+        /databases/$(database)/documents/memberships/$(clubId + "_" + uid)
+      );
+    }
+
+    function memberExists(clubId, uid) {
+      return exists(/databases/$(database)/documents/clubs/$(clubId)/members/$(uid));
+    }
+
+    function memberExistsAfter(clubId, uid) {
+      return existsAfter(
+        /databases/$(database)/documents/clubs/$(clubId)/members/$(uid)
+      );
+    }
+
+    function clubDoc(clubId) {
+      return get(/databases/$(database)/documents/clubs/$(clubId));
+    }
+
+    function clubDocAfter(clubId) {
+      return getAfter(/databases/$(database)/documents/clubs/$(clubId));
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+          userExists(request.auth.uid) &&
+          userDoc(request.auth.uid).data.isAdmin == true;
+    }
+
+    function isExecutiveUser() {
+      return isSignedIn() &&
+          userExists(request.auth.uid) &&
+          userDoc(request.auth.uid).data.isExecutive == true;
+    }
+
+    function isClubExecutive(clubId) {
+      return isSignedIn() &&
+          membershipExists(clubId, request.auth.uid) &&
+          membershipDoc(clubId, request.auth.uid).data.role == 'Executive';
+    }
+
+    function hasOnlyKeys(allowedKeys) {
+      return request.resource.data.keys().hasOnly(allowedKeys);
+    }
+
+    function hasAllKeys(requiredKeys) {
+      return request.resource.data.keys().hasAll(requiredKeys);
+    }
+
+    function userCreateShapeIsValid() {
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
+          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
+          request.resource.data.name is string &&
+          request.resource.data.email is string &&
+          request.resource.data.avatarUrl is string &&
+          request.resource.data.isAdmin == false &&
+          request.resource.data.isExecutive == false;
+    }
+
+    function userUpdateShapeIsValid() {
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
+          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
+          request.resource.data.name is string &&
+          request.resource.data.email is string &&
+          request.resource.data.avatarUrl is string &&
+          request.resource.data.joinedAt == resource.data.joinedAt &&
+          request.resource.data.isAdmin == resource.data.isAdmin &&
+          request.resource.data.isExecutive == resource.data.isExecutive;
+    }
+
+    function eventCreateShapeIsValid() {
+      return hasOnlyKeys([
+            'title',
+            'emoji',
+            'clubId',
+            'clubName',
+            'date',
+            'venue',
+            'description',
+            'tag',
+            'accentColor',
+            'createdBy',
+            'createdAt',
+          ]) &&
+          hasAllKeys([
+            'title',
+            'emoji',
+            'clubId',
+            'clubName',
+            'date',
+            'venue',
+            'description',
+            'tag',
+            'accentColor',
+            'createdBy',
+            'createdAt',
+          ]) &&
+          request.resource.data.title is string &&
+          request.resource.data.emoji is string &&
+          request.resource.data.clubId is string &&
+          request.resource.data.clubName is string &&
+          request.resource.data.date is timestamp &&
+          request.resource.data.venue is string &&
+          request.resource.data.description is string &&
+          request.resource.data.tag is string &&
+          request.resource.data.accentColor is int &&
+          request.resource.data.createdBy is string;
+    }
+
+    function eventUpdateIsValid() {
+      return hasOnlyKeys([
+            'title',
+            'emoji',
+            'clubId',
+            'clubName',
+            'date',
+            'venue',
+            'description',
+            'tag',
+            'accentColor',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt',
+          ]) &&
+          hasAllKeys([
+            'title',
+            'emoji',
+            'clubId',
+            'clubName',
+            'date',
+            'venue',
+            'description',
+            'tag',
+            'accentColor',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt',
+          ]) &&
+          request.resource.data.title is string &&
+          request.resource.data.emoji is string &&
+          request.resource.data.clubId is string &&
+          request.resource.data.clubName is string &&
+          request.resource.data.date is timestamp &&
+          request.resource.data.venue is string &&
+          request.resource.data.description is string &&
+          request.resource.data.tag is string &&
+          request.resource.data.accentColor is int &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedBy is string;
+    }
+
+    function announcementCreateShapeIsValid() {
+      return hasOnlyKeys([
+            'clubId',
+            'clubName',
+            'emoji',
+            'message',
+            'tag',
+            'tagColor',
+            'createdBy',
+            'createdAt',
+          ]) &&
+          hasAllKeys([
+            'clubId',
+            'clubName',
+            'emoji',
+            'message',
+            'tag',
+            'tagColor',
+            'createdBy',
+            'createdAt',
+          ]) &&
+          request.resource.data.clubId is string &&
+          request.resource.data.clubName is string &&
+          request.resource.data.emoji is string &&
+          request.resource.data.message is string &&
+          request.resource.data.tag is string &&
+          request.resource.data.tagColor is int &&
+          request.resource.data.createdBy is string;
+    }
+
+    function announcementUpdateIsValid() {
+      return hasOnlyKeys([
+            'clubId',
+            'clubName',
+            'emoji',
+            'message',
+            'tag',
+            'tagColor',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt',
+          ]) &&
+          hasAllKeys([
+            'clubId',
+            'clubName',
+            'emoji',
+            'message',
+            'tag',
+            'tagColor',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt',
+          ]) &&
+          request.resource.data.clubId is string &&
+          request.resource.data.clubName is string &&
+          request.resource.data.emoji is string &&
+          request.resource.data.message is string &&
+          request.resource.data.tag is string &&
+          request.resource.data.tagColor is int &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedBy is string;
+    }
+
+    function clubCreateShapeIsValid() {
+      return hasOnlyKeys([
+            'name',
+            'emoji',
+            'category',
+            'description',
+            'tagline',
+            'founded',
+            'faculty',
+            'location',
+            'memberCount',
+            'cardGradient',
+            'bannerGradient',
+            'createdBy',
+            'createdAt',
+          ]) &&
+          hasAllKeys([
+            'name',
+            'emoji',
+            'category',
+            'description',
+            'tagline',
+            'founded',
+            'faculty',
+            'location',
+            'memberCount',
+            'cardGradient',
+            'bannerGradient',
+            'createdBy',
+            'createdAt',
+          ]) &&
+          request.resource.data.name is string &&
+          request.resource.data.emoji is string &&
+          request.resource.data.category is string &&
+          request.resource.data.description is string &&
+          request.resource.data.tagline is string &&
+          request.resource.data.founded is string &&
+          request.resource.data.faculty is string &&
+          request.resource.data.location is string &&
+          request.resource.data.memberCount is int &&
+          request.resource.data.cardGradient is list &&
+          request.resource.data.bannerGradient is list &&
+          request.resource.data.cardGradient.size() >= 2 &&
+          request.resource.data.bannerGradient.size() >= 2 &&
+          request.resource.data.createdBy is string;
+    }
+
+    function clubManagedUpdateIsValid() {
+      return hasOnlyKeys([
+            'name',
+            'emoji',
+            'category',
+            'description',
+            'tagline',
+            'founded',
+            'faculty',
+            'location',
+            'memberCount',
+            'cardGradient',
+            'bannerGradient',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt',
+          ]) &&
+          hasAllKeys([
+            'name',
+            'emoji',
+            'category',
+            'description',
+            'tagline',
+            'founded',
+            'faculty',
+            'location',
+            'memberCount',
+            'cardGradient',
+            'bannerGradient',
+            'createdBy',
+            'createdAt',
+            'updatedBy',
+            'updatedAt',
+          ]) &&
+          request.resource.data.name is string &&
+          request.resource.data.emoji is string &&
+          request.resource.data.category is string &&
+          request.resource.data.description is string &&
+          request.resource.data.tagline is string &&
+          request.resource.data.founded is string &&
+          request.resource.data.faculty is string &&
+          request.resource.data.location is string &&
+          request.resource.data.memberCount is int &&
+          request.resource.data.cardGradient is list &&
+          request.resource.data.bannerGradient is list &&
+          request.resource.data.cardGradient.size() >= 2 &&
+          request.resource.data.bannerGradient.size() >= 2 &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.memberCount == resource.data.memberCount &&
+          request.resource.data.updatedBy is string;
+    }
+
+    function clubSelfJoinCounterUpdateIsValid(clubId) {
+      return request.resource.data.name == resource.data.name &&
+          request.resource.data.emoji == resource.data.emoji &&
+          request.resource.data.category == resource.data.category &&
+          request.resource.data.description == resource.data.description &&
+          request.resource.data.tagline == resource.data.tagline &&
+          request.resource.data.founded == resource.data.founded &&
+          request.resource.data.faculty == resource.data.faculty &&
+          request.resource.data.location == resource.data.location &&
+          request.resource.data.cardGradient == resource.data.cardGradient &&
+          request.resource.data.bannerGradient == resource.data.bannerGradient &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedBy == resource.data.updatedBy &&
+          request.resource.data.updatedAt == resource.data.updatedAt &&
+          request.resource.data.memberCount == resource.data.memberCount + 1 &&
+          !membershipExists(clubId, request.auth.uid) &&
+          membershipExistsAfter(clubId, request.auth.uid) &&
+          !memberExists(clubId, request.auth.uid) &&
+          memberExistsAfter(clubId, request.auth.uid);
+    }
+
+    function clubSelfLeaveCounterUpdateIsValid(clubId) {
+      return request.resource.data.name == resource.data.name &&
+          request.resource.data.emoji == resource.data.emoji &&
+          request.resource.data.category == resource.data.category &&
+          request.resource.data.description == resource.data.description &&
+          request.resource.data.tagline == resource.data.tagline &&
+          request.resource.data.founded == resource.data.founded &&
+          request.resource.data.faculty == resource.data.faculty &&
+          request.resource.data.location == resource.data.location &&
+          request.resource.data.cardGradient == resource.data.cardGradient &&
+          request.resource.data.bannerGradient == resource.data.bannerGradient &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedBy == resource.data.updatedBy &&
+          request.resource.data.updatedAt == resource.data.updatedAt &&
+          request.resource.data.memberCount == resource.data.memberCount - 1 &&
+          request.resource.data.memberCount >= 0 &&
+          membershipExists(clubId, request.auth.uid) &&
+          !membershipExistsAfter(clubId, request.auth.uid) &&
+          memberExists(clubId, request.auth.uid) &&
+          !memberExistsAfter(clubId, request.auth.uid);
+    }
+
+    function membershipShapeIsValid() {
+      return hasOnlyKeys(['userId', 'clubId', 'role', 'joinedAt']) &&
+          hasAllKeys(['userId', 'clubId', 'role', 'joinedAt']) &&
+          request.resource.data.userId is string &&
+          request.resource.data.clubId is string &&
+          request.resource.data.role is string &&
+          request.resource.data.role in ['Member', 'Executive'];
+    }
+
+    function membershipRoleUpdateIsValid() {
+      return membershipShapeIsValid() &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.clubId == resource.data.clubId &&
+          request.resource.data.joinedAt == resource.data.joinedAt &&
+          request.resource.data.diff(resource.data).changedKeys().hasOnly(['role']);
+    }
+
+    function selfMembershipCreateIsValid(membershipId) {
+      return isSignedIn() &&
+          membershipShapeIsValid() &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.role == 'Member' &&
+          membershipId == request.resource.data.clubId + "_" + request.auth.uid &&
+          !membershipExists(request.resource.data.clubId, request.auth.uid) &&
+          memberExistsAfter(request.resource.data.clubId, request.auth.uid) &&
+          clubDocAfter(request.resource.data.clubId).data.memberCount ==
+              clubDoc(request.resource.data.clubId).data.memberCount + 1;
+    }
+
+    function selfMembershipDeleteIsValid(membershipId) {
+      return isSignedIn() &&
+          resource.data.userId == request.auth.uid &&
+          membershipId == resource.data.clubId + "_" + request.auth.uid &&
+          !membershipExistsAfter(resource.data.clubId, request.auth.uid) &&
+          !memberExistsAfter(resource.data.clubId, request.auth.uid) &&
+          clubDocAfter(resource.data.clubId).data.memberCount ==
+              clubDoc(resource.data.clubId).data.memberCount - 1;
+    }
+
+    function memberShapeIsValid() {
+      return hasOnlyKeys(['name', 'role', 'avatar', 'branch']) &&
+          hasAllKeys(['name', 'role', 'avatar', 'branch']) &&
+          request.resource.data.name is string &&
+          request.resource.data.role is string &&
+          request.resource.data.avatar is string &&
+          request.resource.data.branch is string &&
+          request.resource.data.role in ['Member', 'Executive'];
+    }
+
+    function memberRoleUpdateIsValid() {
+      return memberShapeIsValid() &&
+          request.resource.data.name == resource.data.name &&
+          request.resource.data.avatar == resource.data.avatar &&
+          request.resource.data.branch == resource.data.branch &&
+          request.resource.data.diff(resource.data).changedKeys().hasOnly(['role']);
+    }
+
+    function selfMemberCreateIsValid(memberId, clubId) {
+      return isSignedIn() &&
+          memberShapeIsValid() &&
+          memberId == request.auth.uid &&
+          request.resource.data.role == 'Member' &&
+          membershipExistsAfter(clubId, request.auth.uid) &&
+          !memberExists(clubId, request.auth.uid) &&
+          clubDocAfter(clubId).data.memberCount ==
+              clubDoc(clubId).data.memberCount + 1;
+    }
+
+    function selfMemberDeleteIsValid(memberId, clubId) {
+      return isSignedIn() &&
+          memberId == request.auth.uid &&
+          !membershipExistsAfter(clubId, request.auth.uid) &&
+          !memberExistsAfter(clubId, request.auth.uid) &&
+          clubDocAfter(clubId).data.memberCount ==
+              clubDoc(clubId).data.memberCount - 1;
+    }
+
     match /users/{userId} {
-      allow read, create, update: if isOwner(userId);
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && userCreateShapeIsValid();
+      allow update: if
+          (isOwner(userId) && userUpdateShapeIsValid()) || isAdmin();
     }
 
     match /memberships/{membershipId} {
-      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isExecutiveUser() || selfMembershipCreateIsValid(membershipId);
+      allow update: if
+          (isExecutiveUser() || isClubExecutive(resource.data.clubId)) &&
+          membershipRoleUpdateIsValid();
+      allow delete: if isExecutiveUser() || selfMembershipDeleteIsValid(membershipId);
     }
 
     match /clubs/{clubId} {
       allow read: if isSignedIn();
+      allow create: if isExecutiveUser() && clubCreateShapeIsValid();
+      allow update: if
+          (isAdmin() && clubManagedUpdateIsValid()) ||
+          (isSignedIn() && clubSelfJoinCounterUpdateIsValid(clubId)) ||
+          (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId));
+      allow delete: if isExecutiveUser();
 
       match /members/{memberId} {
         allow read: if isSignedIn();
+        allow create: if
+            isExecutiveUser() ||
+            isClubExecutive(clubId) ||
+            selfMemberCreateIsValid(memberId, clubId);
+        allow update: if
+            (isExecutiveUser() || isClubExecutive(clubId)) &&
+            memberRoleUpdateIsValid();
+        allow delete: if
+            isExecutiveUser() ||
+            isClubExecutive(clubId) ||
+            selfMemberDeleteIsValid(memberId, clubId);
       }
     }
 
     match /events/{eventId} {
       allow read: if isSignedIn();
+      allow create: if
+          isSignedIn() &&
+          eventCreateShapeIsValid() &&
+          isClubExecutive(request.resource.data.clubId);
+      allow update: if
+          isSignedIn() &&
+          eventUpdateIsValid() &&
+          isClubExecutive(resource.data.clubId);
+      allow delete: if
+          isSignedIn() &&
+          (isExecutiveUser() || isClubExecutive(resource.data.clubId));
     }
 
     match /announcements/{announcementId} {
       allow read: if isSignedIn();
+      allow create: if
+          isSignedIn() &&
+          announcementCreateShapeIsValid() &&
+          isClubExecutive(request.resource.data.clubId);
+      allow update: if
+          isSignedIn() &&
+          announcementUpdateIsValid() &&
+          isClubExecutive(resource.data.clubId);
+      allow delete: if
+          isSignedIn() &&
+          (isExecutiveUser() || isClubExecutive(resource.data.clubId));
     }
   }
 }

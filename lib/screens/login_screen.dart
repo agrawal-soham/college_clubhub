@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../services/auth_service.dart';
+import 'executive_login_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -12,9 +14,10 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final AuthService _authService = AuthService();
+
   bool _obscurePassword = true;
   bool _isLoading = false;
-  final AuthService _authService = AuthService();
 
   @override
   void dispose() {
@@ -27,39 +30,40 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
-    // Empty check
     if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all fields')),
-      );
+      _showSnackBar('Please fill in all fields.');
       return;
     }
 
-    // College email check
     if (!email.endsWith('@iiitm.ac.in')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please use your @iiitm.ac.in email'),
-          backgroundColor: Color(0xFF8B1A1A),
-        ),
+      _showSnackBar(
+        'Please use your @iiitm.ac.in email.',
+        isError: true,
       );
       return;
     }
 
     setState(() => _isLoading = true);
     final result = await _authService.signIn(email, password);
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    if (!result.isSuccess) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(result.error ?? 'Login failed.'),
-          backgroundColor: Color(0xFF8B1A1A),
-        ),
-      );
+    if (!mounted) {
       return;
     }
+
+    setState(() => _isLoading = false);
+    if (!result.isSuccess) {
+      _showSnackBar(result.error ?? 'Login failed.', isError: true);
+    }
+  }
+
+  void _showSnackBar(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError
+            ? const Color(0xFF8B1A1A)
+            : const Color(0xFF1F1F1F),
+      ),
+    );
   }
 
   @override
@@ -81,13 +85,8 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(flex: 2),
-
-              // ── LOGO ──
               Image.asset('assets/logo.png', height: 200),
-
               const SizedBox(height: 8),
-
-              // Tagline
               Text(
                 'Your Campus Connection',
                 style: TextStyle(
@@ -97,94 +96,37 @@ class _LoginScreenState extends State<LoginScreen> {
                   letterSpacing: 1,
                 ),
               ),
-
-              // ── END LOGO ──
               const Spacer(flex: 1),
-
-              // ── FORM ──
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: Column(
                   children: [
-                    // Email field
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2A2A2A),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: TextField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'EMAIL',
-                          hintStyle: TextStyle(
-                            color: Colors.white.withOpacity(0.35),
-                            fontSize: 12,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 16,
-                          ),
-                        ),
-                      ),
+                    _buildInput(
+                      controller: _emailController,
+                      hintText: 'EMAIL',
+                      keyboardType: TextInputType.emailAddress,
                     ),
-
                     const SizedBox(height: 14),
-
-                    // Password field
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2A2A2A),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      child: TextField(
-                        controller: _passwordController,
-                        obscureText: _obscurePassword,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'PASSWORD',
-                          hintStyle: TextStyle(
-                            color: Colors.white.withOpacity(0.35),
-                            fontSize: 12,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 16,
-                          ),
-                          suffixIcon: GestureDetector(
-                            onTap: () {
-                              setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              );
-                            },
-                            child: Icon(
-                              _obscurePassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                              color: Colors.white.withOpacity(0.3),
-                              size: 18,
-                            ),
-                          ),
+                    _buildInput(
+                      controller: _passwordController,
+                      hintText: 'PASSWORD',
+                      obscureText: _obscurePassword,
+                      suffix: GestureDetector(
+                        onTap: () {
+                          setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          );
+                        },
+                        child: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: Colors.white.withOpacity(0.3),
+                          size: 18,
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 24),
-
-                    // LOGIN button
                     GestureDetector(
                       onTap: _isLoading ? null : _handleLogin,
                       child: Container(
@@ -224,10 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 20),
-
-                    // Google Sign In button
                     GestureDetector(
                       onTap: () {
                         // TODO: Google Sign In in Week 3
@@ -245,7 +184,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // Google G icon
                             Container(
                               width: 18,
                               height: 18,
@@ -277,14 +215,43 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const ExecutiveLoginScreen(),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF161616),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: const Color(0xFFD4A017).withOpacity(0.2),
+                          ),
+                        ),
+                        child: const Center(
+                          child: Text(
+                            'EXECUTIVE LOGIN',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFD4A017),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
-
-              // ── END FORM ──
               const Spacer(flex: 1),
-
-              // Register link
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -315,10 +282,45 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ],
               ),
-
               const Spacer(flex: 1),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInput({
+    required TextEditingController controller,
+    required String hintText,
+    TextInputType keyboardType = TextInputType.text,
+    bool obscureText = false,
+    Widget? suffix,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF2A2A2A),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        obscureText: obscureText,
+        style: const TextStyle(color: Colors.white, fontSize: 13),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: TextStyle(
+            color: Colors.white.withOpacity(0.35),
+            fontSize: 12,
+            letterSpacing: 2,
+            fontWeight: FontWeight.w600,
+          ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 16,
+          ),
+          suffixIcon: suffix,
         ),
       ),
     );

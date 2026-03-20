@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/club_model.dart';
+import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import 'club_detail_screen.dart';
+import 'club_form_screen.dart';
 
 class ClubScreen extends StatefulWidget {
   const ClubScreen({super.key});
@@ -29,6 +32,36 @@ class _ClubScreenState extends State<ClubScreen> {
     try {
       await future;
     } catch (_) {}
+  }
+
+  Future<void> _openClubForm() async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: const ClubFormScreen(),
+        ),
+      ),
+    );
+
+    if (result == null) {
+      return;
+    }
+
+    await _refreshClubs();
+
+    if (!mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Club created.'),
+        backgroundColor: Color(0xFF1F1F1F),
+      ),
+    );
   }
 
   @override
@@ -95,6 +128,26 @@ class _ClubScreenState extends State<ClubScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 14),
+                  if (context.watch<UserMembershipProvider>().isAppExecutive)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        onPressed: _openClubForm,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: const Color(0xFFD4A017).withOpacity(0.5),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_business_outlined, size: 18),
+                        label: const Text('CREATE CLUB'),
+                      ),
+                    ),
                   const SizedBox(height: 18),
                   if (clubs.isEmpty)
                     _buildEmptyState()
@@ -177,11 +230,34 @@ class _ClubScreenState extends State<ClubScreen> {
 
   Widget _buildClubCard(Club club) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        final memberships = context.read<UserMembershipProvider>();
+        final result = await Navigator.push<String>(
           context,
-          MaterialPageRoute(builder: (_) => ClubDetailScreen(club: club)),
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+              value: memberships,
+              child: ClubDetailScreen(club: club),
+            ),
+          ),
         );
+
+        if (result != null) {
+          await _refreshClubs();
+          if (!mounted) {
+            return;
+          }
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                result == 'deleted'
+                    ? 'Club deleted.'
+                    : 'Club updated.',
+              ),
+              backgroundColor: const Color(0xFF1F1F1F),
+            ),
+          );
+        }
       },
       child: Container(
         decoration: BoxDecoration(
@@ -265,7 +341,7 @@ class _ClubScreenState extends State<ClubScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Add club documents to Firestore to populate this screen.',
+            'Create a club with the executive button or add documents in Firestore.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

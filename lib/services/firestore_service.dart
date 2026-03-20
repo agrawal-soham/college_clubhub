@@ -6,10 +6,23 @@ import '../models/club_member_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
 import '../models/home_data_model.dart';
+import '../models/requests/create_announcement_request.dart';
+import '../models/requests/create_club_request.dart';
+import '../models/requests/create_event_request.dart';
+import '../models/requests/join_club_request.dart';
 import '../models/user_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static const int _maxTitleLength = 80;
+  static const int _maxTaglineLength = 120;
+  static const int _maxVenueLength = 120;
+  static const int _maxMessageLength = 500;
+  static const int _maxDescriptionLength = 2000;
+  static const Set<String> _allowedMembershipRoles = <String>{
+    'Member',
+    'Executive',
+  };
 
   Future<UserModel?> getUser(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
@@ -37,6 +50,504 @@ class FirestoreService {
         .collection('users')
         .doc(user.uid)
         .set(user.toMap(), SetOptions(merge: true));
+  }
+
+  Future<String> createEvent({
+    required String actorUid,
+    required CreateEventRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final title = _requireTrimmedValue(request.title, fieldName: 'title');
+    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
+    final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
+    final clubName = _requireTrimmedValue(
+      request.clubName,
+      fieldName: 'clubName',
+    );
+    final venue = _requireTrimmedValue(request.venue, fieldName: 'venue');
+    final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+    final description = request.description.trim();
+
+    _validateMaxLength(title, fieldName: 'title', maxLength: _maxTitleLength);
+    _validateMaxLength(venue, fieldName: 'venue', maxLength: _maxVenueLength);
+    _validateMaxLength(
+      description,
+      fieldName: 'description',
+      maxLength: _maxDescriptionLength,
+    );
+    _validateDate(request.date, fieldName: 'date');
+
+    final docRef = await _db.collection('events').add(
+      _buildEventWriteData(
+        actorUid: normalizedActorUid,
+        title: title,
+        emoji: emoji,
+        clubId: clubId,
+        clubName: clubName,
+        date: request.date,
+        venue: venue,
+        description: description,
+        tag: tag,
+        accentColorValue: request.accentColorValue,
+      ),
+    );
+    return docRef.id;
+  }
+
+  Future<void> updateEvent({
+    required String actorUid,
+    required String eventId,
+    required CreateEventRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedEventId = _requireTrimmedValue(
+      eventId,
+      fieldName: 'eventId',
+    );
+    final title = _requireTrimmedValue(request.title, fieldName: 'title');
+    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
+    final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
+    final clubName = _requireTrimmedValue(
+      request.clubName,
+      fieldName: 'clubName',
+    );
+    final venue = _requireTrimmedValue(request.venue, fieldName: 'venue');
+    final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+    final description = request.description.trim();
+
+    _validateMaxLength(title, fieldName: 'title', maxLength: _maxTitleLength);
+    _validateMaxLength(venue, fieldName: 'venue', maxLength: _maxVenueLength);
+    _validateMaxLength(
+      description,
+      fieldName: 'description',
+      maxLength: _maxDescriptionLength,
+    );
+    _validateDate(request.date, fieldName: 'date');
+
+    await _db.collection('events').doc(normalizedEventId).update(
+      _buildEventUpdateData(
+        actorUid: normalizedActorUid,
+        title: title,
+        emoji: emoji,
+        clubId: clubId,
+        clubName: clubName,
+        date: request.date,
+        venue: venue,
+        description: description,
+        tag: tag,
+        accentColorValue: request.accentColorValue,
+      ),
+    );
+  }
+
+  Future<void> deleteEvent({required String eventId}) async {
+    final normalizedEventId = _requireTrimmedValue(
+      eventId,
+      fieldName: 'eventId',
+    );
+    await _db.collection('events').doc(normalizedEventId).delete();
+  }
+
+  Future<String> createAnnouncement({
+    required String actorUid,
+    required CreateAnnouncementRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
+    final clubName = _requireTrimmedValue(
+      request.clubName,
+      fieldName: 'clubName',
+    );
+    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
+    final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+
+    _validateMaxLength(
+      message,
+      fieldName: 'message',
+      maxLength: _maxMessageLength,
+    );
+
+    final docRef = await _db.collection('announcements').add(
+      _buildAnnouncementWriteData(
+        actorUid: normalizedActorUid,
+        clubId: clubId,
+        clubName: clubName,
+        emoji: emoji,
+        message: message,
+        tag: tag,
+        tagColorValue: request.tagColorValue,
+      ),
+    );
+    return docRef.id;
+  }
+
+  Future<void> updateAnnouncement({
+    required String actorUid,
+    required String announcementId,
+    required CreateAnnouncementRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedAnnouncementId = _requireTrimmedValue(
+      announcementId,
+      fieldName: 'announcementId',
+    );
+    final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
+    final clubName = _requireTrimmedValue(
+      request.clubName,
+      fieldName: 'clubName',
+    );
+    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
+    final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+
+    _validateMaxLength(
+      message,
+      fieldName: 'message',
+      maxLength: _maxMessageLength,
+    );
+
+    await _db.collection('announcements').doc(normalizedAnnouncementId).update(
+      _buildAnnouncementUpdateData(
+        actorUid: normalizedActorUid,
+        clubId: clubId,
+        clubName: clubName,
+        emoji: emoji,
+        message: message,
+        tag: tag,
+        tagColorValue: request.tagColorValue,
+      ),
+    );
+  }
+
+  Future<void> deleteAnnouncement({required String announcementId}) async {
+    final normalizedAnnouncementId = _requireTrimmedValue(
+      announcementId,
+      fieldName: 'announcementId',
+    );
+    await _db.collection('announcements').doc(normalizedAnnouncementId).delete();
+  }
+
+  Future<String> createClub({
+    required String actorUid,
+    required CreateClubRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final name = _requireTrimmedValue(request.name, fieldName: 'name');
+    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
+    final category = _requireTrimmedValue(
+      request.category,
+      fieldName: 'category',
+    );
+    final description = request.description.trim();
+    final tagline = request.tagline.trim();
+    final founded = request.founded.trim();
+    final faculty = request.faculty.trim();
+    final location = request.location.trim();
+
+    _validateMaxLength(name, fieldName: 'name', maxLength: _maxTitleLength);
+    _validateMaxLength(
+      description,
+      fieldName: 'description',
+      maxLength: _maxDescriptionLength,
+    );
+    _validateMaxLength(
+      tagline,
+      fieldName: 'tagline',
+      maxLength: _maxTaglineLength,
+    );
+    _validateMaxLength(
+      location,
+      fieldName: 'location',
+      maxLength: _maxVenueLength,
+    );
+    _validateGradient(
+      request.cardGradientValues,
+      fieldName: 'cardGradientValues',
+    );
+    _validateGradient(
+      request.bannerGradientValues,
+      fieldName: 'bannerGradientValues',
+    );
+
+    final docRef = await _db.collection('clubs').add(
+      _buildClubWriteData(
+        actorUid: normalizedActorUid,
+        name: name,
+        emoji: emoji,
+        category: category,
+        description: description,
+        tagline: tagline,
+        founded: founded,
+        faculty: faculty,
+        location: location,
+        cardGradientValues: request.cardGradientValues,
+        bannerGradientValues: request.bannerGradientValues,
+      ),
+    );
+    return docRef.id;
+  }
+
+  Future<void> updateClub({
+    required String actorUid,
+    required String clubId,
+    required CreateClubRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
+    final name = _requireTrimmedValue(request.name, fieldName: 'name');
+    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
+    final category = _requireTrimmedValue(
+      request.category,
+      fieldName: 'category',
+    );
+    final description = request.description.trim();
+    final tagline = request.tagline.trim();
+    final founded = request.founded.trim();
+    final faculty = request.faculty.trim();
+    final location = request.location.trim();
+
+    _validateMaxLength(name, fieldName: 'name', maxLength: _maxTitleLength);
+    _validateMaxLength(
+      description,
+      fieldName: 'description',
+      maxLength: _maxDescriptionLength,
+    );
+    _validateMaxLength(
+      tagline,
+      fieldName: 'tagline',
+      maxLength: _maxTaglineLength,
+    );
+    _validateMaxLength(
+      location,
+      fieldName: 'location',
+      maxLength: _maxVenueLength,
+    );
+    _validateGradient(
+      request.cardGradientValues,
+      fieldName: 'cardGradientValues',
+    );
+    _validateGradient(
+      request.bannerGradientValues,
+      fieldName: 'bannerGradientValues',
+    );
+
+    await _db.collection('clubs').doc(normalizedClubId).update(
+      _buildClubUpdateData(
+        actorUid: normalizedActorUid,
+        name: name,
+        emoji: emoji,
+        category: category,
+        description: description,
+        tagline: tagline,
+        founded: founded,
+        faculty: faculty,
+        location: location,
+        cardGradientValues: request.cardGradientValues,
+        bannerGradientValues: request.bannerGradientValues,
+      ),
+    );
+  }
+
+  Future<void> deleteClub({required String clubId}) async {
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
+    final clubRef = _db.collection('clubs').doc(normalizedClubId);
+    final clubSnapshot = await clubRef.get();
+    if (!clubSnapshot.exists) {
+      throw StateError('Club does not exist.');
+    }
+
+    final membersSnapshot = await clubRef.collection('members').get();
+    final membershipsSnapshot = await _db
+        .collection('memberships')
+        .where('clubId', isEqualTo: normalizedClubId)
+        .get();
+    final eventsSnapshot = await _db
+        .collection('events')
+        .where('clubId', isEqualTo: normalizedClubId)
+        .get();
+    final announcementsSnapshot = await _db
+        .collection('announcements')
+        .where('clubId', isEqualTo: normalizedClubId)
+        .get();
+
+    final refsToDelete = <DocumentReference<Map<String, dynamic>>>[
+      ...membersSnapshot.docs.map((doc) => doc.reference),
+      ...membershipsSnapshot.docs.map((doc) => doc.reference),
+      ...eventsSnapshot.docs.map((doc) => doc.reference),
+      ...announcementsSnapshot.docs.map((doc) => doc.reference),
+      clubRef,
+    ];
+
+    await _deleteRefsInBatches(refsToDelete);
+  }
+
+  Future<void> updateMemberRole({
+    required String clubId,
+    required String memberUserId,
+    required String newRole,
+  }) async {
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
+    final normalizedMemberUserId = _requireTrimmedValue(
+      memberUserId,
+      fieldName: 'memberUserId',
+    );
+    final normalizedRole = _normalizeRole(newRole);
+    final membershipRef = _db
+        .collection('memberships')
+        .doc('${normalizedClubId}_$normalizedMemberUserId');
+    final memberRef = _db
+        .collection('clubs')
+        .doc(normalizedClubId)
+        .collection('members')
+        .doc(normalizedMemberUserId);
+
+    final members = await getClubMembers(normalizedClubId);
+    final executiveCount = members
+        .where((member) => member.role.toLowerCase() == 'executive')
+        .length;
+
+    await _db.runTransaction((transaction) async {
+      final membershipSnapshot = await transaction.get(membershipRef);
+      if (!membershipSnapshot.exists) {
+        throw StateError('Membership does not exist.');
+      }
+
+      final memberSnapshot = await transaction.get(memberRef);
+      if (!memberSnapshot.exists) {
+        throw StateError('Club member does not exist.');
+      }
+
+      final currentRole =
+          membershipSnapshot.data()?['role']?.toString().trim() ?? 'Member';
+      final normalizedCurrentRole = _normalizeRole(currentRole);
+      if (normalizedCurrentRole == normalizedRole) {
+        return;
+      }
+
+      if (normalizedCurrentRole == 'Executive' &&
+          normalizedRole == 'Member' &&
+          executiveCount <= 1) {
+        throw StateError('A club must have at least one executive.');
+      }
+
+      transaction.update(membershipRef, {'role': normalizedRole});
+      transaction.update(memberRef, {'role': normalizedRole});
+    });
+  }
+
+  Future<void> joinClub({
+    required String actorUid,
+    required JoinClubRequest request,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
+    final role = _normalizeRole(request.role);
+    final membershipId = '${clubId}_$normalizedActorUid';
+    final clubRef = _db.collection('clubs').doc(clubId);
+    final memberRef = clubRef.collection('members').doc(normalizedActorUid);
+    final membershipRef = _db.collection('memberships').doc(membershipId);
+    final userRef = _db.collection('users').doc(normalizedActorUid);
+
+    await _db.runTransaction((transaction) async {
+      final clubSnapshot = await transaction.get(clubRef);
+      if (!clubSnapshot.exists) {
+        throw StateError('Club does not exist.');
+      }
+
+      final membershipSnapshot = await transaction.get(membershipRef);
+      if (membershipSnapshot.exists) {
+        throw StateError('User is already a member of this club.');
+      }
+
+      final memberSnapshot = await transaction.get(memberRef);
+      if (memberSnapshot.exists) {
+        throw StateError('User already exists in the club members list.');
+      }
+
+      final userSnapshot = await transaction.get(userRef);
+      if (!userSnapshot.exists) {
+        throw StateError('User profile does not exist.');
+      }
+
+      final userData = userSnapshot.data() as Map<String, dynamic>;
+      final memberName = _requireTrimmedValue(
+        userData['name']?.toString() ?? '',
+        fieldName: 'memberName',
+      );
+      final memberBranch = (userData['branch']?.toString() ?? '').trim();
+
+      transaction.set(
+        membershipRef,
+        JoinClubRequest(clubId: clubId, role: role).toMembershipFirestore(
+          actorUid: normalizedActorUid,
+        ),
+      );
+      transaction.set(memberRef, {
+        'name': memberName,
+        'role': role,
+        'avatar': _avatarFromName(memberName),
+        'branch': memberBranch,
+      });
+      transaction.update(clubRef, {'memberCount': FieldValue.increment(1)});
+    });
+  }
+
+  Future<void> leaveClub({
+    required String actorUid,
+    required String clubId,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
+    final membershipId = '${normalizedClubId}_$normalizedActorUid';
+    final clubRef = _db.collection('clubs').doc(normalizedClubId);
+    final memberRef = clubRef.collection('members').doc(normalizedActorUid);
+    final membershipRef = _db.collection('memberships').doc(membershipId);
+
+    await _db.runTransaction((transaction) async {
+      final clubSnapshot = await transaction.get(clubRef);
+      if (!clubSnapshot.exists) {
+        throw StateError('Club does not exist.');
+      }
+
+      final membershipSnapshot = await transaction.get(membershipRef);
+      if (!membershipSnapshot.exists) {
+        throw StateError('User is not a member of this club.');
+      }
+
+      final memberSnapshot = await transaction.get(memberRef);
+      if (!memberSnapshot.exists) {
+        throw StateError('User is not listed in the club members list.');
+      }
+
+      transaction.delete(membershipRef);
+      transaction.delete(memberRef);
+      transaction.update(clubRef, {'memberCount': FieldValue.increment(-1)});
+    });
   }
 
   Future<Club?> getClubById(String clubId) async {
@@ -212,5 +723,237 @@ class FirestoreService {
       chunks.add(values.sublist(index, end));
     }
     return chunks;
+  }
+
+  Future<void> _deleteRefsInBatches(
+    List<DocumentReference<Map<String, dynamic>>> refs,
+  ) async {
+    const batchSize = 400;
+    for (var index = 0; index < refs.length; index += batchSize) {
+      final end = (index + batchSize < refs.length)
+          ? index + batchSize
+          : refs.length;
+      final batch = _db.batch();
+      for (final ref in refs.sublist(index, end)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  }
+
+  String _requireTrimmedValue(String value, {required String fieldName}) {
+    final normalized = value.trim();
+    if (normalized.isEmpty) {
+      throw ArgumentError.value(value, fieldName, '$fieldName cannot be empty.');
+    }
+    return normalized;
+  }
+
+  void _validateMaxLength(
+    String value, {
+    required String fieldName,
+    required int maxLength,
+  }) {
+    if (value.length > maxLength) {
+      throw ArgumentError.value(
+        value,
+        fieldName,
+        '$fieldName must be at most $maxLength characters.',
+      );
+    }
+  }
+
+  void _validateDate(DateTime value, {required String fieldName}) {
+    if (value.millisecondsSinceEpoch <= 0) {
+      throw ArgumentError.value(value, fieldName, '$fieldName is invalid.');
+    }
+  }
+
+  void _validateGradient(
+    List<int> values, {
+    required String fieldName,
+  }) {
+    if (values.length < 2) {
+      throw ArgumentError.value(
+        values,
+        fieldName,
+        '$fieldName must contain at least two colors.',
+      );
+    }
+  }
+
+  String _normalizeRole(String rawRole) {
+    final normalized = _requireTrimmedValue(rawRole, fieldName: 'role');
+    final lower = normalized.toLowerCase();
+    if (lower == 'member') {
+      return 'Member';
+    }
+    if (lower == 'executive') {
+      return 'Executive';
+    }
+    if (!_allowedMembershipRoles.contains(normalized)) {
+      throw ArgumentError.value(
+        rawRole,
+        'role',
+        'role must be one of ${_allowedMembershipRoles.join(', ')}.',
+      );
+    }
+    return normalized;
+  }
+
+  String _avatarFromName(String name) {
+    final normalized = name.trim();
+    if (normalized.isEmpty) {
+      return '?';
+    }
+    return normalized[0].toUpperCase();
+  }
+
+  Map<String, dynamic> _buildEventWriteData({
+    required String actorUid,
+    required String title,
+    required String emoji,
+    required String clubId,
+    required String clubName,
+    required DateTime date,
+    required String venue,
+    required String description,
+    required String tag,
+    required int accentColorValue,
+  }) {
+    return CreateEventRequest(
+      title: title,
+      emoji: emoji,
+      clubId: clubId,
+      clubName: clubName,
+      date: date,
+      venue: venue,
+      description: description,
+      tag: tag,
+      accentColorValue: accentColorValue,
+    ).toFirestore(actorUid);
+  }
+
+  Map<String, dynamic> _buildEventUpdateData({
+    required String actorUid,
+    required String title,
+    required String emoji,
+    required String clubId,
+    required String clubName,
+    required DateTime date,
+    required String venue,
+    required String description,
+    required String tag,
+    required int accentColorValue,
+  }) {
+    return {
+      'title': title,
+      'emoji': emoji,
+      'clubId': clubId,
+      'clubName': clubName,
+      'date': Timestamp.fromDate(date),
+      'venue': venue,
+      'description': description,
+      'tag': tag,
+      'accentColor': accentColorValue,
+      'updatedBy': actorUid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Map<String, dynamic> _buildAnnouncementWriteData({
+    required String actorUid,
+    required String clubId,
+    required String clubName,
+    required String emoji,
+    required String message,
+    required String tag,
+    required int tagColorValue,
+  }) {
+    return CreateAnnouncementRequest(
+      clubId: clubId,
+      clubName: clubName,
+      emoji: emoji,
+      message: message,
+      tag: tag,
+      tagColorValue: tagColorValue,
+    ).toFirestore(actorUid);
+  }
+
+  Map<String, dynamic> _buildAnnouncementUpdateData({
+    required String actorUid,
+    required String clubId,
+    required String clubName,
+    required String emoji,
+    required String message,
+    required String tag,
+    required int tagColorValue,
+  }) {
+    return {
+      'clubId': clubId,
+      'clubName': clubName,
+      'emoji': emoji,
+      'message': message,
+      'tag': tag,
+      'tagColor': tagColorValue,
+      'updatedBy': actorUid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  Map<String, dynamic> _buildClubWriteData({
+    required String actorUid,
+    required String name,
+    required String emoji,
+    required String category,
+    required String description,
+    required String tagline,
+    required String founded,
+    required String faculty,
+    required String location,
+    required List<int> cardGradientValues,
+    required List<int> bannerGradientValues,
+  }) {
+    return CreateClubRequest(
+      name: name,
+      emoji: emoji,
+      category: category,
+      description: description,
+      tagline: tagline,
+      founded: founded,
+      faculty: faculty,
+      location: location,
+      cardGradientValues: cardGradientValues,
+      bannerGradientValues: bannerGradientValues,
+    ).toFirestore(actorUid);
+  }
+
+  Map<String, dynamic> _buildClubUpdateData({
+    required String actorUid,
+    required String name,
+    required String emoji,
+    required String category,
+    required String description,
+    required String tagline,
+    required String founded,
+    required String faculty,
+    required String location,
+    required List<int> cardGradientValues,
+    required List<int> bannerGradientValues,
+  }) {
+    return {
+      'name': name,
+      'emoji': emoji,
+      'category': category,
+      'description': description,
+      'tagline': tagline,
+      'founded': founded,
+      'faculty': faculty,
+      'location': location,
+      'cardGradient': List<int>.from(cardGradientValues),
+      'bannerGradient': List<int>.from(bannerGradientValues),
+      'updatedBy': actorUid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
   }
 }

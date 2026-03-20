@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import 'firebase_options.dart';
+import 'providers/user_membership_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
+import 'services/membership_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,13 +21,20 @@ class ClubHubApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: const Color(0xFF0D0D0D),
-        fontFamily: 'sans-serif',
+    return MultiProvider(
+      providers: [
+        Provider<AuthService>(create: (_) => AuthService()),
+        Provider<FirestoreService>(create: (_) => FirestoreService()),
+        Provider<MembershipService>(create: (_) => MembershipService()),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          scaffoldBackgroundColor: const Color(0xFF0D0D0D),
+          fontFamily: 'sans-serif',
+        ),
+        home: const AuthGate(),
       ),
-      home: const AuthGate(),
     );
   }
 }
@@ -33,7 +44,7 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authService = AuthService();
+    final authService = context.read<AuthService>();
 
     return StreamBuilder<User?>(
       stream: authService.userStream,
@@ -48,7 +59,15 @@ class AuthGate extends StatelessWidget {
         }
 
         if (snapshot.hasData) {
-          return const HomeScreen();
+          final user = snapshot.data!;
+          return ChangeNotifierProvider<UserMembershipProvider>(
+            create: (context) => UserMembershipProvider(
+              userId: user.uid,
+              membershipService: context.read<MembershipService>(),
+              firestoreService: context.read<FirestoreService>(),
+            )..refresh(),
+            child: const HomeScreen(),
+          );
         }
 
         return const LoginScreen();
