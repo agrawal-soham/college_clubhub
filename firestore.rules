@@ -59,11 +59,6 @@ service cloud.firestore {
           userDoc(request.auth.uid).data.isAdmin == true;
     }
 
-    function isExecutiveUser() {
-      return isSignedIn() &&
-          userExists(request.auth.uid) &&
-          userDoc(request.auth.uid).data.isExecutive == true;
-    }
 
     function isClubExecutive(clubId) {
       return isSignedIn() &&
@@ -80,24 +75,22 @@ service cloud.firestore {
     }
 
     function userCreateShapeIsValid() {
-      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
-          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
+          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
           request.resource.data.name is string &&
           request.resource.data.email is string &&
           request.resource.data.avatarUrl is string &&
-          request.resource.data.isAdmin == false &&
-          request.resource.data.isExecutive == false;
+          request.resource.data.isAdmin == false;
     }
 
     function userUpdateShapeIsValid() {
-      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
-          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'isExecutive']) &&
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
+          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
           request.resource.data.name is string &&
           request.resource.data.email is string &&
           request.resource.data.avatarUrl is string &&
           request.resource.data.joinedAt == resource.data.joinedAt &&
-          request.resource.data.isAdmin == resource.data.isAdmin &&
-          request.resource.data.isExecutive == resource.data.isExecutive;
+          request.resource.data.isAdmin == resource.data.isAdmin;
     }
 
     function eventCreateShapeIsValid() {
@@ -456,33 +449,33 @@ service cloud.firestore {
 
     match /memberships/{membershipId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isExecutiveUser() || selfMembershipCreateIsValid(membershipId);
+      allow create: if isAdmin() || selfMembershipCreateIsValid(membershipId);
       allow update: if
-          (isExecutiveUser() || isClubExecutive(resource.data.clubId)) &&
+          (isAdmin() || isClubExecutive(resource.data.clubId)) &&
           membershipRoleUpdateIsValid();
-      allow delete: if isExecutiveUser() || selfMembershipDeleteIsValid(membershipId);
+      allow delete: if isAdmin() || selfMembershipDeleteIsValid(membershipId);
     }
 
     match /clubs/{clubId} {
       allow read: if isSignedIn();
-      allow create: if isExecutiveUser() && clubCreateShapeIsValid();
+      allow create: if isAdmin() && clubCreateShapeIsValid();
       allow update: if
           (isAdmin() && clubManagedUpdateIsValid()) ||
           (isSignedIn() && clubSelfJoinCounterUpdateIsValid(clubId)) ||
           (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId));
-      allow delete: if isExecutiveUser();
+      allow delete: if isAdmin();
 
       match /members/{memberId} {
         allow read: if isSignedIn();
         allow create: if
-            isExecutiveUser() ||
+            isAdmin() ||
             isClubExecutive(clubId) ||
             selfMemberCreateIsValid(memberId, clubId);
         allow update: if
-            (isExecutiveUser() || isClubExecutive(clubId)) &&
+            (isAdmin() || isClubExecutive(clubId)) &&
             memberRoleUpdateIsValid();
         allow delete: if
-            isExecutiveUser() ||
+            isAdmin() ||
             isClubExecutive(clubId) ||
             selfMemberDeleteIsValid(memberId, clubId);
       }
@@ -500,7 +493,7 @@ service cloud.firestore {
           isClubExecutive(resource.data.clubId);
       allow delete: if
           isSignedIn() &&
-          (isExecutiveUser() || isClubExecutive(resource.data.clubId));
+          (isAdmin() || isClubExecutive(resource.data.clubId));
     }
 
     match /announcements/{announcementId} {
@@ -515,7 +508,7 @@ service cloud.firestore {
           isClubExecutive(resource.data.clubId);
       allow delete: if
           isSignedIn() &&
-          (isExecutiveUser() || isClubExecutive(resource.data.clubId));
+          (isAdmin() || isClubExecutive(resource.data.clubId));
     }
   }
 }

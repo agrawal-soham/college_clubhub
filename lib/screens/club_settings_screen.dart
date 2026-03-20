@@ -99,9 +99,9 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     required ClubMember member,
     required List<ClubMember> members,
   }) async {
-    if (!context.read<UserMembershipProvider>().isAppExecutive) {
+    if (!context.read<UserMembershipProvider>().isAppAdmin) {
       _showSnackBar(
-        'Only executives can manage club member roles.',
+        'Only admins can manage club member roles.',
         isError: true,
       );
       return;
@@ -163,9 +163,9 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
 
   Future<void> _deleteClub(Club club) async {
     final memberships = context.read<UserMembershipProvider>();
-    if (!memberships.isAppExecutive) {
+    if (!memberships.isAppAdmin) {
       _showSnackBar(
-        'Only executives can delete clubs.',
+        'Only admins can delete clubs.',
         isError: true,
       );
       return;
@@ -231,8 +231,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final memberships = context.watch<UserMembershipProvider>();
-    final isAllowed =
-        memberships.isAppAdmin || memberships.isAppExecutive;
+    final isAllowed = memberships.isAppAdmin;
 
     if (memberships.isLoading && !memberships.hasLoaded) {
       return const Scaffold(
@@ -335,9 +334,9 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                           label: const Text('EDIT CLUB DETAILS'),
                         ),
                       ),
-                    if (memberships.isAppAdmin && memberships.isAppExecutive)
+                    if (memberships.isAppAdmin)
                       const SizedBox(height: 12),
-                    if (memberships.isAppExecutive)
+                    if (memberships.isAppAdmin)
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
@@ -549,7 +548,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          if (context.watch<UserMembershipProvider>().isAppExecutive)
+          if (context.watch<UserMembershipProvider>().isAppAdmin)
             PopupMenuButton<String>(
               enabled: !isUpdating,
               color: const Color(0xFF1F1F1F),

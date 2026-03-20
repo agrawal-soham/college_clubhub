@@ -330,7 +330,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (memberships.isAppAdmin || memberships.isAppExecutive)
+          if (memberships.isAppAdmin)
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: GestureDetector(
@@ -376,8 +376,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     final club = detail.club;
     final role = memberships.roleInClub(club.id);
     final isMember = memberships.isMember(club.id);
-    final roleLabel = memberships.isAppExecutive
-        ? 'App Executive'
+    final roleLabel = memberships.isAppAdmin
+        ? 'App Admin'
         : memberships.isAppAdmin
         ? 'Club Admin'
         : role ?? 'Not Joined';

@@ -23,7 +23,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _email;
   String _avatarUrl = '';
   bool _isAdmin = false;
-  bool _isExecutive = false;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -64,7 +63,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : fallbackEmail;
         _avatarUrl = profile?.avatarUrl ?? '';
         _isAdmin = profile?.isAdmin ?? false;
-        _isExecutive = profile?.isExecutive ?? false;
         _isLoading = false;
       });
     } catch (_) {
@@ -102,7 +100,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         email: email,
         avatarUrl: _avatarUrl,
         isAdmin: _isAdmin,
-        isExecutive: _isExecutive,
       );
 
       await _firestoreService.saveUser(profile);

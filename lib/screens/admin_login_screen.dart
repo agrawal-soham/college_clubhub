@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 
-class ExecutiveLoginScreen extends StatefulWidget {
-  const ExecutiveLoginScreen({super.key});
+class AdminLoginScreen extends StatefulWidget {
+  const AdminLoginScreen({super.key});
 
   @override
-  State<ExecutiveLoginScreen> createState() => _ExecutiveLoginScreenState();
+  State<AdminLoginScreen> createState() => _AdminLoginScreenState();
 }
 
-class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
+class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final AuthService _authService = AuthService();
@@ -26,7 +26,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _handleExecutiveLogin() async {
+  Future<void> _handleAdminLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -54,14 +54,14 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
 
     try {
       final profile = await _firestoreService.getUser(result.user!.uid);
-      if (profile?.isExecutive != true) {
+      if (profile?.isAdmin != true) {
         await _authService.signOut();
         if (!mounted) {
           return;
         }
         setState(() => _isLoading = false);
         _showSnackBar(
-          'This account does not have executive access.',
+          'This account does not have admin access.',
           isError: true,
         );
         return;
@@ -79,7 +79,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
         return;
       }
       setState(() => _isLoading = false);
-      _showSnackBar('Could not verify executive access.', isError: true);
+      _showSnackBar('Could not verify admin access.', isError: true);
     }
   }
 
@@ -101,7 +101,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF111111),
         foregroundColor: Colors.white,
-        title: const Text('Executive Login'),
+        title: const Text('Admin Login'),
       ),
       body: SafeArea(
         child: Center(
@@ -110,13 +110,13 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
             child: Column(
               children: [
                 const Icon(
-                  Icons.workspace_premium_outlined,
+                  Icons.admin_panel_settings_outlined,
                   color: Color(0xFFD4A017),
                   size: 54,
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Executive Access',
+                  'Admin Access',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -125,7 +125,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Use your executive account to create or delete clubs.',
+                  'Use your admin account to manage clubs and assign executives.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
@@ -135,7 +135,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
                 const SizedBox(height: 28),
                 _buildInput(
                   controller: _emailController,
-                  hintText: 'EXECUTIVE EMAIL',
+                  hintText: 'ADMIN EMAIL',
                 ),
                 const SizedBox(height: 14),
                 _buildInput(
@@ -159,7 +159,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _isLoading ? null : _handleExecutiveLogin,
+                    onPressed: _isLoading ? null : _handleAdminLogin,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFD4A017),
                       foregroundColor: Colors.black,
@@ -175,7 +175,7 @@ class _ExecutiveLoginScreenState extends State<ExecutiveLoginScreen> {
                             ),
                           )
                         : const Text(
-                            'LOGIN AS EXECUTIVE',
+                            'LOGIN AS ADMIN',
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                   ),

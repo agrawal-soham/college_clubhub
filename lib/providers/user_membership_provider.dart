@@ -21,12 +21,10 @@ class UserMembershipProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _hasLoaded = false;
   bool _isAppAdmin = false;
-  bool _isAppExecutive = false;
 
   bool get isLoading => _isLoading;
   bool get hasLoaded => _hasLoaded;
   bool get isAppAdmin => _isAppAdmin;
-  bool get isAppExecutive => _isAppExecutive;
   Map<String, String> get roleByClubId => Map<String, String>.unmodifiable(_roleByClubId);
 
   String? roleInClub(String clubId) {
@@ -66,7 +64,6 @@ class UserMembershipProvider extends ChangeNotifier {
           ),
         );
       _isAppAdmin = user?.isAdmin == true;
-      _isAppExecutive = user?.isExecutive == true;
       _hasLoaded = true;
     } finally {
       _isLoading = false;

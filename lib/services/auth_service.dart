@@ -32,7 +32,6 @@ class AuthService {
               'email': email,
               'avatarUrl': '',
               'isAdmin': false,
-              'isExecutive': false,
               'joinedAt': FieldValue.serverTimestamp(),
             })
             .timeout(_writeTimeout);

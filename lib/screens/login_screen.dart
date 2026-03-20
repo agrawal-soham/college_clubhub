@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
-import 'executive_login_screen.dart';
+import 'admin_login_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -221,7 +221,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const ExecutiveLoginScreen(),
+                            builder: (_) => const AdminLoginScreen(),
                           ),
                         );
                       },
@@ -237,7 +237,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         child: const Center(
                           child: Text(
-                            'EXECUTIVE LOGIN',
+                            'ADMIN LOGIN',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFFD4A017),

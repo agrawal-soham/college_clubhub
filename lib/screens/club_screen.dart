@@ -129,7 +129,7 @@ class _ClubScreenState extends State<ClubScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  if (context.watch<UserMembershipProvider>().isAppExecutive)
+                  if (context.watch<UserMembershipProvider>().isAppAdmin)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: OutlinedButton.icon(

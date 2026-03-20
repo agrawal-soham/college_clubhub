@@ -180,7 +180,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     final memberships = context.watch<UserMembershipProvider>();
     final isAllowed = widget.isEditMode
         ? memberships.isAppAdmin
-        : memberships.isAppExecutive;
+        : memberships.isAppAdmin;
 
     if (memberships.isLoading && !memberships.hasLoaded) {
       return const Scaffold(
