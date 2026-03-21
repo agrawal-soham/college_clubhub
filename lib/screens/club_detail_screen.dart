@@ -6,7 +6,6 @@ import '../models/club_detail_model.dart';
 import '../models/club_member_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
-import '../models/requests/join_club_request.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import 'announcement_form_screen.dart';
@@ -53,40 +52,48 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
 
     final memberships = context.read<UserMembershipProvider>();
     final wasMember = memberships.isMember(clubId);
+    final hadPending = memberships.hasPendingRequest(clubId);
     final previousRole = memberships.roleInClub(clubId);
 
     setState(() => _isMembershipActionInProgress = true);
-    memberships.setOptimisticRole(
-      clubId: clubId,
-      role: wasMember ? null : 'Member',
-    );
 
     try {
       if (wasMember) {
+        memberships.setOptimisticRole(clubId: clubId, role: null);
         await _firestoreService.leaveClub(actorUid: user.uid, clubId: clubId);
-      } else {
-        await _firestoreService.joinClub(
+        await memberships.refresh();
+        await _refresh();
+        if (mounted) _showSnackBar('You left the club.');
+      } else if (hadPending) {
+        memberships.setOptimisticPending(clubId: clubId, pending: false);
+        await _firestoreService.cancelJoinRequest(
           actorUid: user.uid,
-          request: JoinClubRequest(clubId: clubId),
+          clubId: clubId,
         );
+        await memberships.refresh();
+        if (mounted) _showSnackBar('Join request cancelled.');
+      } else {
+        memberships.setOptimisticPending(clubId: clubId, pending: true);
+        await _firestoreService.submitJoinRequest(
+          actorUid: user.uid,
+          clubId: clubId,
+        );
+        await memberships.refresh();
+        if (mounted) _showSnackBar('Join request sent! Waiting for approval.');
       }
-
-      await memberships.refresh();
-      await _refresh();
-
-      if (!mounted) {
-        return;
-      }
-
-      _showSnackBar(wasMember ? 'You left the club.' : 'You joined the club.');
     } catch (e, stackTrace) {
       debugPrint('Membership action failed: $e');
       debugPrint('Stack trace: $stackTrace');
       memberships.setOptimisticRole(clubId: clubId, role: previousRole);
-      _showSnackBar(
-        wasMember ? 'Could not leave the club.' : 'Could not join the club.',
-        isError: true,
-      );
+      memberships.setOptimisticPending(clubId: clubId, pending: hadPending);
+      if (mounted) {
+        final errorMsg = wasMember
+            ? 'Could not leave the club.'
+            : hadPending
+                ? 'Could not cancel the request.'
+                : 'Could not send join request.';
+        _showSnackBar(errorMsg, isError: true);
+      }
     } finally {
       if (mounted) {
         setState(() => _isMembershipActionInProgress = false);
@@ -330,7 +337,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (memberships.isAppAdmin)
+          if (memberships.isAppAdmin || memberships.isExecutive(club.id))
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: GestureDetector(
@@ -376,11 +383,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     final club = detail.club;
     final role = memberships.roleInClub(club.id);
     final isMember = memberships.isMember(club.id);
+    final hasPending = memberships.hasPendingRequest(club.id);
     final roleLabel = memberships.isAppAdmin
         ? 'App Admin'
-        : memberships.isAppAdmin
-        ? 'Club Admin'
-        : role ?? 'Not Joined';
+        : isMember
+        ? (role ?? 'Member')
+        : hasPending
+        ? 'Request Pending'
+        : 'Not Joined';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -436,8 +446,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 ),
                 child: Text(
                   roleLabel,
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: hasPending && !isMember
+                        ? const Color(0xFFFFD54F)
+                        : Colors.white,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -450,8 +462,12 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isMember
                       ? Colors.white.withOpacity(0.12)
-                      : const Color(0xFFD4A017),
-                  foregroundColor: isMember ? Colors.white : Colors.black,
+                      : hasPending
+                          ? Colors.white.withOpacity(0.12)
+                          : const Color(0xFFD4A017),
+                  foregroundColor: isMember || hasPending
+                      ? Colors.white
+                      : Colors.black,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 12,
@@ -463,10 +479,18 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: isMember ? Colors.white : Colors.black,
+                          color: isMember || hasPending
+                              ? Colors.white
+                              : Colors.black,
                         ),
                       )
-                    : Text(isMember ? 'LEAVE CLUB' : 'JOIN CLUB'),
+                    : Text(
+                        isMember
+                            ? 'LEAVE CLUB'
+                            : hasPending
+                                ? 'CANCEL REQUEST'
+                                : 'REQUEST TO JOIN',
+                      ),
               ),
               RoleGate(
                 clubId: club.id,

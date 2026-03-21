@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/membership_model.dart';
@@ -18,6 +19,7 @@ class UserMembershipProvider extends ChangeNotifier {
   final FirestoreService _firestoreService;
 
   final Map<String, String> _roleByClubId = <String, String>{};
+  final Set<String> _pendingClubIds = <String>{};
   bool _isLoading = false;
   bool _hasLoaded = false;
   bool _isAppAdmin = false;
@@ -37,6 +39,10 @@ class UserMembershipProvider extends ChangeNotifier {
 
   bool isExecutive(String clubId) {
     return roleInClub(clubId)?.toLowerCase() == 'executive';
+  }
+
+  bool hasPendingRequest(String clubId) {
+    return _pendingClubIds.contains(clubId.trim());
   }
 
   Future<void> refresh() async {
@@ -65,10 +71,37 @@ class UserMembershipProvider extends ChangeNotifier {
         );
       _isAppAdmin = user?.isAdmin == true;
       _hasLoaded = true;
+
+      try {
+        final pendingClubIds = await _fetchPendingRequestClubIds();
+        _pendingClubIds
+          ..clear()
+          ..addAll(pendingClubIds);
+      } catch (_) {
+        _pendingClubIds.clear();
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<Set<String>> _fetchPendingRequestClubIds() async {
+    final normalizedUserId = userId.trim();
+    if (normalizedUserId.isEmpty) {
+      return const <String>{};
+    }
+
+    final snapshot = await FirebaseFirestore.instance
+        .collection('join_requests')
+        .where('userId', isEqualTo: normalizedUserId)
+        .where('status', isEqualTo: 'pending')
+        .get();
+
+    return snapshot.docs
+        .map((doc) => (doc.data()['clubId']?.toString() ?? '').trim())
+        .where((clubId) => clubId.isNotEmpty)
+        .toSet();
   }
 
   void setOptimisticRole({required String clubId, String? role}) {
@@ -81,6 +114,20 @@ class UserMembershipProvider extends ChangeNotifier {
       _roleByClubId.remove(normalizedClubId);
     } else {
       _roleByClubId[normalizedClubId] = role;
+    }
+    notifyListeners();
+  }
+
+  void setOptimisticPending({required String clubId, required bool pending}) {
+    final normalizedClubId = clubId.trim();
+    if (normalizedClubId.isEmpty) {
+      return;
+    }
+
+    if (pending) {
+      _pendingClubIds.add(normalizedClubId);
+    } else {
+      _pendingClubIds.remove(normalizedClubId);
     }
     notifyListeners();
   }

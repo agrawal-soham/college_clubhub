@@ -344,14 +344,7 @@ service cloud.firestore {
           request.resource.data.updatedBy is string;
     }
 
-    function clubSelfJoinCounterUpdateIsValid(clubId) {
-      return request.resource.data.diff(resource.data).changedKeys().hasOnly(['memberCount']) &&
-          request.resource.data.memberCount == resource.data.memberCount + 1 &&
-          !membershipExists(clubId, request.auth.uid) &&
-          membershipExistsAfter(clubId, request.auth.uid) &&
-          !memberExists(clubId, request.auth.uid) &&
-          memberExistsAfter(clubId, request.auth.uid);
-    }
+
 
     function clubSelfLeaveCounterUpdateIsValid(clubId) {
       return request.resource.data.diff(resource.data).changedKeys().hasOnly(['memberCount']) &&
@@ -361,6 +354,11 @@ service cloud.firestore {
           !membershipExistsAfter(clubId, request.auth.uid) &&
           memberExists(clubId, request.auth.uid) &&
           !memberExistsAfter(clubId, request.auth.uid);
+    }
+
+    function clubApproveCounterUpdateIsValid(clubId) {
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly(['memberCount']) &&
+          request.resource.data.memberCount == resource.data.memberCount + 1;
     }
 
     function membershipShapeIsValid() {
@@ -380,17 +378,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).changedKeys().hasOnly(['role']);
     }
 
-    function selfMembershipCreateIsValid(membershipId) {
-      return isSignedIn() &&
-          membershipShapeIsValid() &&
-          request.resource.data.userId == request.auth.uid &&
-          request.resource.data.role == 'Member' &&
-          membershipId == request.resource.data.clubId + "_" + request.auth.uid &&
-          !membershipExists(request.resource.data.clubId, request.auth.uid) &&
-          memberExistsAfter(request.resource.data.clubId, request.auth.uid) &&
-          clubDocAfter(request.resource.data.clubId).data.memberCount ==
-              clubDoc(request.resource.data.clubId).data.memberCount + 1;
-    }
+
 
     function selfMembershipDeleteIsValid(membershipId) {
       return isSignedIn() &&
@@ -420,16 +408,7 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).changedKeys().hasOnly(['role']);
     }
 
-    function selfMemberCreateIsValid(memberId, clubId) {
-      return isSignedIn() &&
-          memberShapeIsValid() &&
-          memberId == request.auth.uid &&
-          request.resource.data.role == 'Member' &&
-          membershipExistsAfter(clubId, request.auth.uid) &&
-          !memberExists(clubId, request.auth.uid) &&
-          clubDocAfter(clubId).data.memberCount ==
-              clubDoc(clubId).data.memberCount + 1;
-    }
+
 
     function selfMemberDeleteIsValid(memberId, clubId) {
       return isSignedIn() &&
@@ -438,6 +417,38 @@ service cloud.firestore {
           !memberExistsAfter(clubId, request.auth.uid) &&
           clubDocAfter(clubId).data.memberCount ==
               clubDoc(clubId).data.memberCount - 1;
+    }
+
+    function joinRequestCreateShapeIsValid() {
+      return hasOnlyKeys(['userId', 'clubId', 'userName', 'userBranch', 'status', 'createdAt']) &&
+          hasAllKeys(['userId', 'clubId', 'userName', 'userBranch', 'status', 'createdAt']) &&
+          request.resource.data.userId is string &&
+          request.resource.data.clubId is string &&
+          request.resource.data.userName is string &&
+          request.resource.data.userBranch is string &&
+          request.resource.data.status == 'pending';
+    }
+
+    function joinRequestResolveIsValid() {
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly(['status', 'resolvedBy', 'resolvedAt']) &&
+          resource.data.status == 'pending' &&
+          request.resource.data.status in ['approved', 'rejected'] &&
+          request.resource.data.resolvedBy is string;
+    }
+
+    match /join_requests/{requestId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+          joinRequestCreateShapeIsValid() &&
+          request.resource.data.userId == request.auth.uid &&
+          requestId == request.resource.data.clubId + "_" + request.auth.uid &&
+          !membershipExists(request.resource.data.clubId, request.auth.uid);
+      allow update: if isSignedIn() &&
+          joinRequestResolveIsValid() &&
+          (isAdmin() || isClubExecutive(resource.data.clubId));
+      allow delete: if isSignedIn() &&
+          resource.data.userId == request.auth.uid &&
+          resource.data.status == 'pending';
     }
 
     match /users/{userId} {
@@ -449,7 +460,7 @@ service cloud.firestore {
 
     match /memberships/{membershipId} {
       allow read: if isSignedIn();
-      allow create: if isAdmin() || selfMembershipCreateIsValid(membershipId);
+      allow create: if isAdmin() || isClubExecutive(request.resource.data.clubId);
       allow update: if
           (isAdmin() || isClubExecutive(resource.data.clubId)) &&
           membershipRoleUpdateIsValid();
@@ -461,16 +472,15 @@ service cloud.firestore {
       allow create: if isAdmin() && clubCreateShapeIsValid();
       allow update: if
           (isAdmin() && clubManagedUpdateIsValid()) ||
-          (isSignedIn() && clubSelfJoinCounterUpdateIsValid(clubId)) ||
-          (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId));
+          (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId)) ||
+          ((isAdmin() || isClubExecutive(clubId)) && clubApproveCounterUpdateIsValid(clubId));
       allow delete: if isAdmin();
 
       match /members/{memberId} {
         allow read: if isSignedIn();
         allow create: if
             isAdmin() ||
-            isClubExecutive(clubId) ||
-            selfMemberCreateIsValid(memberId, clubId);
+            isClubExecutive(clubId);
         allow update: if
             (isAdmin() || isClubExecutive(clubId)) &&
             memberRoleUpdateIsValid();

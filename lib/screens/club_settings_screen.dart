@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/club_member_model.dart';
 import '../models/club_model.dart';
+import '../models/join_request_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import 'club_form_screen.dart';
@@ -26,6 +27,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   late Future<_ClubSettingsData> _settingsFuture;
   String? _updatingMemberId;
+  String? _processingRequestId;
   bool _didScheduleUnauthorizedPop = false;
   bool _hasChanged = false;
 
@@ -41,11 +43,13 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     final results = await Future.wait<dynamic>([
       _firestoreService.getClubById(widget.clubId),
       _firestoreService.getClubMembers(widget.clubId),
+      _firestoreService.getPendingJoinRequests(widget.clubId),
     ]);
 
     return _ClubSettingsData(
       club: (results[0] as Club?) ?? widget.initialClub,
       members: results[1] as List<ClubMember>,
+      pendingRequests: results[2] as List<JoinRequestModel>,
     );
   }
 
@@ -99,7 +103,8 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     required ClubMember member,
     required List<ClubMember> members,
   }) async {
-    if (!context.read<UserMembershipProvider>().isAppAdmin) {
+    final memberships = context.read<UserMembershipProvider>();
+    if (!memberships.isAppAdmin) {
       _showSnackBar(
         'Only admins can manage club member roles.',
         isError: true,
@@ -157,6 +162,78 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     } finally {
       if (mounted) {
         setState(() => _updatingMemberId = null);
+      }
+    }
+  }
+
+  Future<void> _approveRequest(JoinRequestModel request) async {
+    final user = _currentUser;
+    if (user == null) {
+      return;
+    }
+
+    setState(() => _processingRequestId = request.id);
+
+    try {
+      await _firestoreService.approveJoinRequest(
+        actorUid: user.uid,
+        requestId: request.id,
+      );
+
+      _hasChanged = true;
+      await _refresh();
+
+      if (!mounted) {
+        return;
+      }
+
+      _showSnackBar('${request.userName} has been approved and added.');
+    } catch (error, stackTrace) {
+      debugPrint('Approve request failed: $error');
+      debugPrint('Stack trace: $stackTrace');
+      _showSnackBar(
+        error is StateError ? error.message : 'Could not approve the request.',
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _processingRequestId = null);
+      }
+    }
+  }
+
+  Future<void> _rejectRequest(JoinRequestModel request) async {
+    final user = _currentUser;
+    if (user == null) {
+      return;
+    }
+
+    setState(() => _processingRequestId = request.id);
+
+    try {
+      await _firestoreService.rejectJoinRequest(
+        actorUid: user.uid,
+        requestId: request.id,
+      );
+
+      _hasChanged = true;
+      await _refresh();
+
+      if (!mounted) {
+        return;
+      }
+
+      _showSnackBar('${request.userName}\'s request has been rejected.');
+    } catch (error, stackTrace) {
+      debugPrint('Reject request failed: $error');
+      debugPrint('Stack trace: $stackTrace');
+      _showSnackBar(
+        error is StateError ? error.message : 'Could not reject the request.',
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _processingRequestId = null);
       }
     }
   }
@@ -231,7 +308,8 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final memberships = context.watch<UserMembershipProvider>();
-    final isAllowed = memberships.isAppAdmin;
+    final isAllowed = memberships.isAppAdmin ||
+        memberships.isExecutive(widget.clubId);
 
     if (memberships.isLoading && !memberships.hasLoaded) {
       return const Scaffold(
@@ -307,6 +385,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                   _ClubSettingsData(
                     club: widget.initialClub,
                     members: const <ClubMember>[],
+                    pendingRequests: const <JoinRequestModel>[],
                   );
 
               return RefreshIndicator(
@@ -351,6 +430,8 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                         ),
                       ),
                     const SizedBox(height: 28),
+                    _buildPendingRequestsSection(data.pendingRequests),
+                    const SizedBox(height: 28),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -387,6 +468,143 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPendingRequestsSection(List<JoinRequestModel> requests) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Pending Requests',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: requests.isEmpty
+                    ? Colors.white.withOpacity(0.08)
+                    : const Color(0xFFD4A017).withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${requests.length}',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: requests.isEmpty
+                      ? Colors.white.withOpacity(0.5)
+                      : const Color(0xFFD4A017),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (requests.isEmpty)
+          _buildEmptyState('No pending join requests.')
+        else
+          ...requests.map(_buildPendingRequestCard),
+      ],
+    );
+  }
+
+  Widget _buildPendingRequestCard(JoinRequestModel request) {
+    final isProcessing = _processingRequestId == request.id;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFD4A017).withOpacity(0.15),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: const Color(0xFF252525),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withOpacity(0.08)),
+            ),
+            child: Center(
+              child: Text(
+                request.userAvatar,
+                style: const TextStyle(fontSize: 20),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  request.userName.isNotEmpty ? request.userName : 'Unknown',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (request.userBranch.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    request.userBranch,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white.withOpacity(0.45),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (isProcessing)
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xFFD4A017),
+              ),
+            )
+          else ...[
+            IconButton(
+              onPressed: () => _approveRequest(request),
+              icon: const Icon(Icons.check_circle_outline),
+              color: const Color(0xFF4CAF50),
+              tooltip: 'Approve',
+              iconSize: 26,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: EdgeInsets.zero,
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: () => _rejectRequest(request),
+              icon: const Icon(Icons.cancel_outlined),
+              color: const Color(0xFFFF5252),
+              tooltip: 'Reject',
+              iconSize: 26,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: EdgeInsets.zero,
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -642,8 +860,13 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
 }
 
 class _ClubSettingsData {
-  const _ClubSettingsData({required this.club, required this.members});
+  const _ClubSettingsData({
+    required this.club,
+    required this.members,
+    required this.pendingRequests,
+  });
 
   final Club club;
   final List<ClubMember> members;
+  final List<JoinRequestModel> pendingRequests;
 }

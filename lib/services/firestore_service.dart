@@ -6,6 +6,7 @@ import '../models/club_member_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
 import '../models/home_data_model.dart';
+import '../models/join_request_model.dart';
 import '../models/requests/create_announcement_request.dart';
 import '../models/requests/create_club_request.dart';
 import '../models/requests/create_event_request.dart';
@@ -548,6 +549,239 @@ class FirestoreService {
     batch.delete(memberRef);
     batch.update(clubRef, {'memberCount': FieldValue.increment(-1)});
     await batch.commit();
+  }
+
+  Future<void> submitJoinRequest({
+    required String actorUid,
+    required String clubId,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedClubId = _requireTrimmedValue(
+      clubId,
+      fieldName: 'clubId',
+    );
+
+    final clubRef = _db.collection('clubs').doc(normalizedClubId);
+    final clubSnapshot = await clubRef.get();
+    if (!clubSnapshot.exists) {
+      throw StateError('Club does not exist.');
+    }
+
+    final membershipId = '${normalizedClubId}_$normalizedActorUid';
+    final membershipRef = _db.collection('memberships').doc(membershipId);
+    final membershipSnapshot = await membershipRef.get();
+    if (membershipSnapshot.exists) {
+      throw StateError('You are already a member of this club.');
+    }
+
+    final requestId = '${normalizedClubId}_$normalizedActorUid';
+    final requestRef = _db.collection('join_requests').doc(requestId);
+    final requestSnapshot = await requestRef.get();
+    if (requestSnapshot.exists) {
+      final existingStatus =
+          requestSnapshot.data()?['status']?.toString() ?? '';
+      if (existingStatus == 'pending') {
+        throw StateError('You already have a pending request for this club.');
+      }
+    }
+
+    final userRef = _db.collection('users').doc(normalizedActorUid);
+    final userSnapshot = await userRef.get();
+    if (!userSnapshot.exists) {
+      throw StateError('User profile does not exist.');
+    }
+
+    final userData = userSnapshot.data() as Map<String, dynamic>;
+    final userName = (userData['name']?.toString() ?? '').trim();
+    final userBranch = (userData['branch']?.toString() ?? '').trim();
+
+    await requestRef.set({
+      'userId': normalizedActorUid,
+      'clubId': normalizedClubId,
+      'userName': userName,
+      'userBranch': userBranch,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> cancelJoinRequest({
+    required String actorUid,
+    required String clubId,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedClubId = _requireTrimmedValue(
+      clubId,
+      fieldName: 'clubId',
+    );
+
+    final requestId = '${normalizedClubId}_$normalizedActorUid';
+    final requestRef = _db.collection('join_requests').doc(requestId);
+    final requestSnapshot = await requestRef.get();
+    if (!requestSnapshot.exists) {
+      throw StateError('No join request found.');
+    }
+
+    final status = requestSnapshot.data()?['status']?.toString() ?? '';
+    if (status != 'pending') {
+      throw StateError('This request has already been $status.');
+    }
+
+    await requestRef.delete();
+  }
+
+  Future<void> approveJoinRequest({
+    required String actorUid,
+    required String requestId,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedRequestId = _requireTrimmedValue(
+      requestId,
+      fieldName: 'requestId',
+    );
+
+    final requestRef = _db.collection('join_requests').doc(normalizedRequestId);
+    final requestSnapshot = await requestRef.get();
+    if (!requestSnapshot.exists) {
+      throw StateError('Join request does not exist.');
+    }
+
+    final requestData = requestSnapshot.data() as Map<String, dynamic>;
+    final status = requestData['status']?.toString() ?? '';
+    if (status != 'pending') {
+      throw StateError('This request has already been $status.');
+    }
+
+    final applicantUid = requestData['userId']?.toString() ?? '';
+    final clubId = requestData['clubId']?.toString() ?? '';
+    final userName = requestData['userName']?.toString() ?? '';
+    final userBranch = requestData['userBranch']?.toString() ?? '';
+
+    if (applicantUid.isEmpty || clubId.isEmpty) {
+      throw StateError('Invalid join request data.');
+    }
+
+    final clubRef = _db.collection('clubs').doc(clubId);
+    final clubSnapshot = await clubRef.get();
+    if (!clubSnapshot.exists) {
+      throw StateError('Club does not exist.');
+    }
+
+    final membershipId = '${clubId}_$applicantUid';
+    final membershipRef = _db.collection('memberships').doc(membershipId);
+    final memberRef = clubRef.collection('members').doc(applicantUid);
+
+    final memberName = userName.isNotEmpty ? userName : 'Member';
+
+    final batch = _db.batch();
+    batch.set(membershipRef, {
+      'userId': applicantUid,
+      'clubId': clubId,
+      'role': 'Member',
+      'joinedAt': FieldValue.serverTimestamp(),
+    });
+    batch.set(memberRef, {
+      'name': memberName,
+      'role': 'Member',
+      'avatar': _avatarFromName(memberName),
+      'branch': userBranch,
+    });
+    batch.update(clubRef, {'memberCount': FieldValue.increment(1)});
+    batch.update(requestRef, {
+      'status': 'approved',
+      'resolvedBy': normalizedActorUid,
+      'resolvedAt': FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+  }
+
+  Future<void> rejectJoinRequest({
+    required String actorUid,
+    required String requestId,
+  }) async {
+    final normalizedActorUid = _requireTrimmedValue(
+      actorUid,
+      fieldName: 'actorUid',
+    );
+    final normalizedRequestId = _requireTrimmedValue(
+      requestId,
+      fieldName: 'requestId',
+    );
+
+    final requestRef = _db.collection('join_requests').doc(normalizedRequestId);
+    final requestSnapshot = await requestRef.get();
+    if (!requestSnapshot.exists) {
+      throw StateError('Join request does not exist.');
+    }
+
+    final status =
+        requestSnapshot.data()?['status']?.toString() ?? '';
+    if (status != 'pending') {
+      throw StateError('This request has already been $status.');
+    }
+
+    await requestRef.update({
+      'status': 'rejected',
+      'resolvedBy': normalizedActorUid,
+      'resolvedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<List<JoinRequestModel>> getPendingJoinRequests(String clubId) async {
+    final normalizedClubId = _requireTrimmedValue(
+      clubId,
+      fieldName: 'clubId',
+    );
+
+    final snapshot = await _db
+        .collection('join_requests')
+        .where('clubId', isEqualTo: normalizedClubId)
+        .where('status', isEqualTo: 'pending')
+        .get();
+
+    final requests = snapshot.docs
+        .map((doc) => JoinRequestModel.fromFirestore(doc.data(), doc.id))
+        .toList();
+    requests.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return requests;
+  }
+
+  Future<JoinRequestModel?> getUserPendingRequest({
+    required String userId,
+    required String clubId,
+  }) async {
+    final normalizedUserId = _requireTrimmedValue(
+      userId,
+      fieldName: 'userId',
+    );
+    final normalizedClubId = _requireTrimmedValue(
+      clubId,
+      fieldName: 'clubId',
+    );
+
+    final requestId = '${normalizedClubId}_$normalizedUserId';
+    final requestRef = _db.collection('join_requests').doc(requestId);
+    final requestSnapshot = await requestRef.get();
+
+    if (!requestSnapshot.exists) {
+      return null;
+    }
+
+    final data = requestSnapshot.data() as Map<String, dynamic>;
+    if (data['status']?.toString() != 'pending') {
+      return null;
+    }
+
+    return JoinRequestModel.fromFirestore(data, requestSnapshot.id);
   }
 
   Future<Club?> getClubById(String clubId) async {
