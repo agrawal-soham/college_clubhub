@@ -511,7 +511,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               ),
               RoleGate(
                 clubId: club.id,
-                requiredRole: AccessRole.executive,
+                requiredRole: AccessRole.member,
                 child: OutlinedButton.icon(
                   onPressed: () => _openAnnouncementForm(club: club),
                   style: OutlinedButton.styleFrom(

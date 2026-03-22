@@ -66,6 +66,12 @@ service cloud.firestore {
           membershipDoc(clubId, request.auth.uid).data.role == 'Executive';
     }
 
+    function isClubMember(clubId) {
+      return isSignedIn() &&
+          membershipExists(clubId, request.auth.uid) &&
+          membershipDoc(clubId, request.auth.uid).data.role in ['Member', 'Executive'];
+    }
+
     function hasOnlyKeys(allowedKeys) {
       return request.resource.data.keys().hasOnly(allowedKeys);
     }
@@ -511,11 +517,14 @@ service cloud.firestore {
       allow create: if
           isSignedIn() &&
           announcementCreateShapeIsValid() &&
-          isClubExecutive(request.resource.data.clubId);
+          isClubMember(request.resource.data.clubId);
       allow update: if
           isSignedIn() &&
           announcementUpdateIsValid() &&
-          isClubExecutive(resource.data.clubId);
+          (isAdmin() ||
+           isClubExecutive(resource.data.clubId) ||
+           (isClubMember(resource.data.clubId) &&
+            resource.data.createdBy == request.auth.uid));
       allow delete: if
           isSignedIn() &&
           (isAdmin() || isClubExecutive(resource.data.clubId));

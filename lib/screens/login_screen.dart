@@ -18,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
 
   @override
   void dispose() {
@@ -27,6 +28,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
+    if (_isGoogleLoading) {
+      return;
+    }
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
@@ -52,6 +56,26 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = false);
     if (!result.isSuccess) {
       _showSnackBar(result.error ?? 'Login failed.', isError: true);
+    }
+  }
+
+  Future<void> _handleGoogleSignIn() async {
+    if (_isLoading || _isGoogleLoading) {
+      return;
+    }
+
+    setState(() => _isGoogleLoading = true);
+    final result = await _authService.signInWithGoogle();
+    if (!mounted) {
+      return;
+    }
+
+    setState(() => _isGoogleLoading = false);
+    if (!result.isSuccess) {
+      _showSnackBar(
+        result.error ?? 'Google sign-in failed.',
+        isError: true,
+      );
     }
   }
 
@@ -128,7 +152,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 24),
                     GestureDetector(
-                      onTap: _isLoading ? null : _handleLogin,
+                      onTap: (_isLoading || _isGoogleLoading)
+                          ? null
+                          : _handleLogin,
                       child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -168,9 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 20),
                     GestureDetector(
-                      onTap: () {
-                        // TODO: Google Sign In in Week 3
-                      },
+                      onTap: _handleGoogleSignIn,
                       child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 14),
@@ -181,38 +205,49 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: Colors.white.withOpacity(0.15),
                           ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              width: 18,
-                              height: 18,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                              ),
-                              child: const Center(
-                                child: Text(
-                                  'G',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF4285F4),
+                        child: _isGoogleLoading
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
                                   ),
                                 ),
+                              )
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white,
+                                    ),
+                                    child: const Center(
+                                      child: Text(
+                                        'G',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF4285F4),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Sign in with Google',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: Colors.white.withOpacity(0.6),
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'Sign in with Google',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.white.withOpacity(0.6),
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                     const SizedBox(height: 12),

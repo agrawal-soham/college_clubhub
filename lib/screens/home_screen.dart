@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   int _selectedIndex = 0;
   late Future<HomeData> _homeFuture;
+  late Future<List<Announcement>> _announcementsFuture;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -33,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _homeFuture = _loadHomeData();
+    _announcementsFuture = _loadAnnouncements();
   }
 
   Future<HomeData> _loadHomeData() {
@@ -50,10 +52,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return _firestoreService.getHomeData(user.uid);
   }
 
+  Future<List<Announcement>> _loadAnnouncements() {
+    return _firestoreService.getAnnouncements();
+  }
+
   Future<void> _refreshHome() async {
     final future = _loadHomeData();
     setState(() {
       _homeFuture = future;
+    });
+    try {
+      await future;
+    } catch (_) {}
+  }
+
+  Future<void> _refreshAnnouncements() async {
+    final future = _loadAnnouncements();
+    setState(() {
+      _announcementsFuture = future;
     });
     try {
       await future;
@@ -79,6 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (result != null) {
       await _refreshHome();
+      await _refreshAnnouncements();
       if (mounted) {
         final message = switch (result) {
           'created' => 'Announcement created.',
@@ -170,65 +187,289 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      body: _selectedIndex == 1
-          ? const ClubScreen()
-          : _selectedIndex == 4
-          ? const ProfileScreen()
-          : FutureBuilder<HomeData>(
-              future: _homeFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Color(0xFFD4A017)),
-                  );
-                }
-
-                if (snapshot.hasError) {
-                  return _buildErrorState();
-                }
-
-                final data =
-                    snapshot.data ??
-                    const HomeData(
-                      joinedClubs: <Club>[],
-                      upcomingEvents: <Event>[],
-                      announcements: <Announcement>[],
-                    );
-
-                return SafeArea(
-                  child: RefreshIndicator(
-                    color: const Color(0xFFD4A017),
-                    onRefresh: _refreshHome,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                      children: [
-                        _buildHeader(),
-                        const SizedBox(height: 20),
-                        _buildSectionHeader(
-                          'My Clubs',
-                          'Explore All',
-                          () => setState(() => _selectedIndex = 1),
-                        ),
-                        const SizedBox(height: 14),
-                        _buildMyClubs(data.joinedClubs),
-                        const SizedBox(height: 28),
-                        _buildSectionHeader('Upcoming Events', '', null),
-                        const SizedBox(height: 14),
-                        _buildEvents(data.upcomingEvents),
-                        const SizedBox(height: 28),
-                        _buildSectionHeader('Announcements', '', null),
-                        const SizedBox(height: 14),
-                        _buildAnnouncements(data.announcements),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
+      body: _buildBody(),
     );
+  }
+
+  Widget _buildBody() {
+    if (_selectedIndex == 1) {
+      return const ClubScreen();
+    }
+
+    if (_selectedIndex == 3) {
+      return _buildNoticesScreen();
+    }
+
+    if (_selectedIndex == 4) {
+      return const ProfileScreen();
+    }
+
+    return FutureBuilder<HomeData>(
+      future: _homeFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return _buildErrorState();
+        }
+
+        final data =
+            snapshot.data ??
+            const HomeData(
+              joinedClubs: <Club>[],
+              upcomingEvents: <Event>[],
+              announcements: <Announcement>[],
+            );
+
+        return SafeArea(
+          child: RefreshIndicator(
+            color: const Color(0xFFD4A017),
+            onRefresh: _refreshHome,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 20),
+                _buildSectionHeader(
+                  'My Clubs',
+                  'Explore All',
+                  () => setState(() => _selectedIndex = 1),
+                ),
+                const SizedBox(height: 14),
+                _buildMyClubs(data.joinedClubs),
+                const SizedBox(height: 28),
+                _buildSectionHeader('Upcoming Events', '', null),
+                const SizedBox(height: 14),
+                _buildEvents(data.upcomingEvents),
+                const SizedBox(height: 28),
+                _buildSectionHeader('Announcements', '', null),
+                const SizedBox(height: 14),
+                _buildAnnouncements(data.announcements),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildNoticesScreen() {
+    return FutureBuilder<List<Announcement>>(
+      future: _announcementsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return _buildErrorState();
+        }
+
+        final announcements = snapshot.data ?? <Announcement>[];
+        final memberships = context.watch<UserMembershipProvider>();
+        final hasMemberships = memberships.roleByClubId.isNotEmpty;
+
+        return SafeArea(
+          child: RefreshIndicator(
+            color: const Color(0xFFD4A017),
+            onRefresh: _refreshAnnouncements,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Notices',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (hasMemberships)
+                      TextButton.icon(
+                        onPressed: memberships.isLoading
+                            ? null
+                            : _showAnnouncementClubPicker,
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFD4A017),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_circle_outline, size: 18),
+                        label: const Text('Create'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _buildAnnouncements(announcements),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showAnnouncementClubPicker() async {
+    final user = _currentUser;
+    if (user == null) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You need to sign in first.'),
+          backgroundColor: Color(0xFF8B1A1A),
+        ),
+      );
+      return;
+    }
+
+    final memberships = context.read<UserMembershipProvider>();
+    final clubs = await _firestoreService.getUserClubs(user.uid);
+    if (clubs.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Join a club to create notices.'),
+          backgroundColor: Color(0xFF8B1A1A),
+        ),
+      );
+      return;
+    }
+
+    clubs.sort(
+      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+
+    final selectedClub = await showModalBottomSheet<Club>(
+      context: context,
+      backgroundColor: const Color(0xFF151515),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Choose Club',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: clubs.length,
+                  separatorBuilder: (_, __) => Divider(
+                    height: 1,
+                    color: Colors.white.withOpacity(0.08),
+                  ),
+                  itemBuilder: (context, index) {
+                    final club = clubs[index];
+                    return ListTile(
+                      title: Text(
+                        club.name,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      subtitle: Text(
+                        club.tagline,
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.45),
+                        ),
+                      ),
+                      onTap: () => Navigator.pop(context, club),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (!mounted || selectedClub == null) {
+      return;
+    }
+
+    await _openAnnouncementFormFromClub(
+      club: selectedClub,
+      memberships: memberships,
+    );
+  }
+
+  Future<void> _openAnnouncementFormFromClub({
+    required Club club,
+    required UserMembershipProvider memberships,
+  }) async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: AnnouncementFormScreen(
+            clubId: club.id,
+            clubName: club.name,
+            defaultEmoji: club.emoji,
+          ),
+        ),
+      ),
+    );
+
+    if (result != null) {
+      await _refreshHome();
+      await _refreshAnnouncements();
+      if (mounted) {
+        final message = switch (result) {
+          'created' => 'Announcement created.',
+          'updated' => 'Announcement updated.',
+          'deleted' => 'Announcement deleted.',
+          _ => 'Announcement changed.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: const Color(0xFF1F1F1F),
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildHeader() {
@@ -623,7 +864,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         RoleGate(
                           clubId: announcement.clubId,
-                          requiredRole: AccessRole.executive,
+                          requiredRole: AccessRole.member,
                           child: IconButton(
                             onPressed: () => _openAnnouncementForm(announcement),
                             icon: const Icon(

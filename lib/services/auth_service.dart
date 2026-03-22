@@ -1,12 +1,21 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static const String _webClientId =
+      '53564857095-4kbpet2je09u9bu0pvdhitk54mh2flkt.apps.googleusercontent.com';
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: <String>['email'],
+    clientId: kIsWeb ? _webClientId : null,
+  );
   static const Duration _authTimeout = Duration(seconds: 15);
   static const Duration _writeTimeout = Duration(seconds: 10);
+  static const String _allowedDomain = '@iiitm.ac.in';
 
   // Stream to listen to auth state changes
   Stream<User?> get userStream => _auth.authStateChanges();
@@ -56,6 +65,51 @@ class AuthService {
     }
   }
 
+  Future<AuthResult> signInWithGoogle() async {
+    try {
+      final googleUser = await _googleSignIn.signIn().timeout(_authTimeout);
+      if (googleUser == null) {
+        return const AuthResult(error: 'Google sign-in cancelled.');
+      }
+
+      if (!_isAllowedDomain(googleUser.email)) {
+        await _googleSignIn.signOut();
+        return const AuthResult(
+          error: 'Please use your @iiitm.ac.in email.',
+        );
+      }
+
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final result = await _auth
+          .signInWithCredential(credential)
+          .timeout(_authTimeout);
+      final user = result.user;
+      if (user == null) {
+        return const AuthResult(error: 'Google sign-in failed.');
+      }
+
+      await _ensureUserDocument(
+        user,
+        fallbackEmail: googleUser.email,
+        fallbackName: googleUser.displayName,
+        fallbackAvatarUrl: googleUser.photoUrl,
+      );
+
+      return AuthResult(user: user);
+    } on FirebaseAuthException catch (e) {
+      return AuthResult(error: _mapAuthError(e.code));
+    } on TimeoutException {
+      return const AuthResult(error: 'Request timed out. Try again.');
+    } catch (e) {
+      return AuthResult(error: 'Google sign-in failed: $e');
+    }
+  }
+
   // Sign In
   Future<AuthResult> signIn(String email, String password) async {
     try {
@@ -78,6 +132,48 @@ class AuthService {
   // Sign Out
   Future<void> signOut() async {
     await _auth.signOut();
+    await _googleSignIn.signOut();
+  }
+
+  Future<void> _ensureUserDocument(
+    User user, {
+    String? fallbackEmail,
+    String? fallbackName,
+    String? fallbackAvatarUrl,
+  }) async {
+    final userRef = _db.collection('users').doc(user.uid);
+    try {
+      final doc = await userRef.get().timeout(_writeTimeout);
+      if (doc.exists) {
+        return;
+      }
+
+      await userRef
+          .set({
+            'name': _resolveDisplayName(user.displayName, fallbackName),
+            'email': user.email ?? fallbackEmail ?? '',
+            'avatarUrl': user.photoURL ?? fallbackAvatarUrl ?? '',
+            'isAdmin': false,
+            'joinedAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(_writeTimeout);
+    } on TimeoutException {
+      return;
+    } catch (_) {
+      return;
+    }
+  }
+
+  String _resolveDisplayName(String? name, String? fallbackName) {
+    final resolved = (name ?? fallbackName ?? '').trim();
+    if (resolved.isNotEmpty) {
+      return resolved;
+    }
+    return 'Student';
+  }
+
+  bool _isAllowedDomain(String email) {
+    return email.toLowerCase().endsWith(_allowedDomain);
   }
 
   String _mapAuthError(String code) {
@@ -96,6 +192,12 @@ class AuthService {
         return 'Network error. Check your connection.';
       case 'operation-not-allowed':
         return 'Email/password sign-in is disabled.';
+      case 'account-exists-with-different-credential':
+        return 'This email is linked to another sign-in method.';
+      case 'credential-already-in-use':
+        return 'This Google account is already linked to another user.';
+      case 'popup-closed-by-user':
+        return 'Google sign-in cancelled.';
       default:
         return 'Auth error: $code';
     }

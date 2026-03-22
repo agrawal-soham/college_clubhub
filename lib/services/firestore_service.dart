@@ -891,15 +891,16 @@ class FirestoreService {
     return past;
   }
 
-  Future<List<Announcement>> getAnnouncements({int limit = 20}) async {
+  Future<List<Announcement>> getAnnouncements({int? limit}) async {
     final snapshot = await _db.collection('announcements').get();
     final announcements = snapshot.docs
         .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
         .toList();
     announcements.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-    if (announcements.length > limit) {
-      return announcements.take(limit).toList();
+    final cap = limit ?? 0;
+    if (cap > 0 && announcements.length > cap) {
+      return announcements.take(cap).toList();
     }
 
     return announcements;

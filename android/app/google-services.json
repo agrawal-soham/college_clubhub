@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "53564857095",
+    "firebase_url": "https://clubhub-b0a8c-default-rtdb.firebaseio.com",
     "project_id": "clubhub-b0a8c",
     "storage_bucket": "clubhub-b0a8c.firebasestorage.app"
   },
@@ -13,6 +14,14 @@
         }
       },
       "oauth_client": [
+        {
+          "client_id": "53564857095-354q58f4i10g45ns1hj4pgq9q5qhs1br.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "c.clubhub",
+            "certificate_hash": "3d9482bcf01c42df4df9f013221f19b097b31106"
+          }
+        },
         {
           "client_id": "53564857095-4kbpet2je09u9bu0pvdhitk54mh2flkt.apps.googleusercontent.com",
           "client_type": 3
@@ -29,6 +38,13 @@
             {
               "client_id": "53564857095-4kbpet2je09u9bu0pvdhitk54mh2flkt.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.collegeClubhub"
+              }
             }
           ]
         }

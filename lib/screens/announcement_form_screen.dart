@@ -191,7 +191,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   @override
   Widget build(BuildContext context) {
     final memberships = context.watch<UserMembershipProvider>();
-    final isAllowed = memberships.isExecutive(widget.clubId);
+    final isAllowed = memberships.isMember(widget.clubId);
 
     if (memberships.isLoading && !memberships.hasLoaded) {
       return const Scaffold(
