@@ -81,20 +81,22 @@ class FirestoreService {
     );
     _validateDate(request.date, fieldName: 'date');
 
-    final docRef = await _db.collection('events').add(
-      _buildEventWriteData(
-        actorUid: normalizedActorUid,
-        title: title,
-        emoji: emoji,
-        clubId: clubId,
-        clubName: clubName,
-        date: request.date,
-        venue: venue,
-        description: description,
-        tag: tag,
-        accentColorValue: request.accentColorValue,
-      ),
-    );
+    final docRef = await _db
+        .collection('events')
+        .add(
+          _buildEventWriteData(
+            actorUid: normalizedActorUid,
+            title: title,
+            emoji: emoji,
+            clubId: clubId,
+            clubName: clubName,
+            date: request.date,
+            venue: venue,
+            description: description,
+            tag: tag,
+            accentColorValue: request.accentColorValue,
+          ),
+        );
     return docRef.id;
   }
 
@@ -131,20 +133,23 @@ class FirestoreService {
     );
     _validateDate(request.date, fieldName: 'date');
 
-    await _db.collection('events').doc(normalizedEventId).update(
-      _buildEventUpdateData(
-        actorUid: normalizedActorUid,
-        title: title,
-        emoji: emoji,
-        clubId: clubId,
-        clubName: clubName,
-        date: request.date,
-        venue: venue,
-        description: description,
-        tag: tag,
-        accentColorValue: request.accentColorValue,
-      ),
-    );
+    await _db
+        .collection('events')
+        .doc(normalizedEventId)
+        .update(
+          _buildEventUpdateData(
+            actorUid: normalizedActorUid,
+            title: title,
+            emoji: emoji,
+            clubId: clubId,
+            clubName: clubName,
+            date: request.date,
+            venue: venue,
+            description: description,
+            tag: tag,
+            accentColorValue: request.accentColorValue,
+          ),
+        );
   }
 
   Future<void> deleteEvent({required String eventId}) async {
@@ -170,6 +175,8 @@ class FirestoreService {
     );
     final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final link = request.link.trim();
+    final scanner = request.scanner.trim();
     final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
 
     _validateMaxLength(
@@ -178,17 +185,21 @@ class FirestoreService {
       maxLength: _maxMessageLength,
     );
 
-    final docRef = await _db.collection('announcements').add(
-      _buildAnnouncementWriteData(
-        actorUid: normalizedActorUid,
-        clubId: clubId,
-        clubName: clubName,
-        emoji: emoji,
-        message: message,
-        tag: tag,
-        tagColorValue: request.tagColorValue,
-      ),
-    );
+    final docRef = await _db
+        .collection('announcements')
+        .add(
+          _buildAnnouncementWriteData(
+            actorUid: normalizedActorUid,
+            clubId: clubId,
+            clubName: clubName,
+            emoji: emoji,
+            message: message,
+            link: link,
+            scanner: scanner,
+            tag: tag,
+            tagColorValue: request.tagColorValue,
+          ),
+        );
     return docRef.id;
   }
 
@@ -212,6 +223,8 @@ class FirestoreService {
     );
     final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final link = request.link.trim();
+    final scanner = request.scanner.trim();
     final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
 
     _validateMaxLength(
@@ -220,17 +233,22 @@ class FirestoreService {
       maxLength: _maxMessageLength,
     );
 
-    await _db.collection('announcements').doc(normalizedAnnouncementId).update(
-      _buildAnnouncementUpdateData(
-        actorUid: normalizedActorUid,
-        clubId: clubId,
-        clubName: clubName,
-        emoji: emoji,
-        message: message,
-        tag: tag,
-        tagColorValue: request.tagColorValue,
-      ),
-    );
+    await _db
+        .collection('announcements')
+        .doc(normalizedAnnouncementId)
+        .update(
+          _buildAnnouncementUpdateData(
+            actorUid: normalizedActorUid,
+            clubId: clubId,
+            clubName: clubName,
+            emoji: emoji,
+            message: message,
+            link: link,
+            scanner: scanner,
+            tag: tag,
+            tagColorValue: request.tagColorValue,
+          ),
+        );
   }
 
   Future<void> deleteAnnouncement({required String announcementId}) async {
@@ -238,7 +256,10 @@ class FirestoreService {
       announcementId,
       fieldName: 'announcementId',
     );
-    await _db.collection('announcements').doc(normalizedAnnouncementId).delete();
+    await _db
+        .collection('announcements')
+        .doc(normalizedAnnouncementId)
+        .delete();
   }
 
   Future<String> createClub({
@@ -286,21 +307,23 @@ class FirestoreService {
       fieldName: 'bannerGradientValues',
     );
 
-    final docRef = await _db.collection('clubs').add(
-      _buildClubWriteData(
-        actorUid: normalizedActorUid,
-        name: name,
-        emoji: emoji,
-        category: category,
-        description: description,
-        tagline: tagline,
-        founded: founded,
-        faculty: faculty,
-        location: location,
-        cardGradientValues: request.cardGradientValues,
-        bannerGradientValues: request.bannerGradientValues,
-      ),
-    );
+    final docRef = await _db
+        .collection('clubs')
+        .add(
+          _buildClubWriteData(
+            actorUid: normalizedActorUid,
+            name: name,
+            emoji: emoji,
+            category: category,
+            description: description,
+            tagline: tagline,
+            founded: founded,
+            faculty: faculty,
+            location: location,
+            cardGradientValues: request.cardGradientValues,
+            bannerGradientValues: request.bannerGradientValues,
+          ),
+        );
     return docRef.id;
   }
 
@@ -351,21 +374,24 @@ class FirestoreService {
       fieldName: 'bannerGradientValues',
     );
 
-    await _db.collection('clubs').doc(normalizedClubId).update(
-      _buildClubUpdateData(
-        actorUid: normalizedActorUid,
-        name: name,
-        emoji: emoji,
-        category: category,
-        description: description,
-        tagline: tagline,
-        founded: founded,
-        faculty: faculty,
-        location: location,
-        cardGradientValues: request.cardGradientValues,
-        bannerGradientValues: request.bannerGradientValues,
-      ),
-    );
+    await _db
+        .collection('clubs')
+        .doc(normalizedClubId)
+        .update(
+          _buildClubUpdateData(
+            actorUid: normalizedActorUid,
+            name: name,
+            emoji: emoji,
+            category: category,
+            description: description,
+            tagline: tagline,
+            founded: founded,
+            faculty: faculty,
+            location: location,
+            cardGradientValues: request.cardGradientValues,
+            bannerGradientValues: request.bannerGradientValues,
+          ),
+        );
   }
 
   Future<void> deleteClub({required String clubId}) async {
@@ -501,9 +527,10 @@ class FirestoreService {
     final batch = _db.batch();
     batch.set(
       membershipRef,
-      JoinClubRequest(clubId: clubId, role: role).toMembershipFirestore(
-        actorUid: normalizedActorUid,
-      ),
+      JoinClubRequest(
+        clubId: clubId,
+        role: role,
+      ).toMembershipFirestore(actorUid: normalizedActorUid),
     );
     batch.set(memberRef, {
       'name': memberName,
@@ -559,10 +586,7 @@ class FirestoreService {
       actorUid,
       fieldName: 'actorUid',
     );
-    final normalizedClubId = _requireTrimmedValue(
-      clubId,
-      fieldName: 'clubId',
-    );
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
 
     final clubRef = _db.collection('clubs').doc(normalizedClubId);
     final clubSnapshot = await clubRef.get();
@@ -616,10 +640,7 @@ class FirestoreService {
       actorUid,
       fieldName: 'actorUid',
     );
-    final normalizedClubId = _requireTrimmedValue(
-      clubId,
-      fieldName: 'clubId',
-    );
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
 
     final requestId = '${normalizedClubId}_$normalizedActorUid';
     final requestRef = _db.collection('join_requests').doc(requestId);
@@ -723,8 +744,7 @@ class FirestoreService {
       throw StateError('Join request does not exist.');
     }
 
-    final status =
-        requestSnapshot.data()?['status']?.toString() ?? '';
+    final status = requestSnapshot.data()?['status']?.toString() ?? '';
     if (status != 'pending') {
       throw StateError('This request has already been $status.');
     }
@@ -737,10 +757,7 @@ class FirestoreService {
   }
 
   Future<List<JoinRequestModel>> getPendingJoinRequests(String clubId) async {
-    final normalizedClubId = _requireTrimmedValue(
-      clubId,
-      fieldName: 'clubId',
-    );
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
 
     final snapshot = await _db
         .collection('join_requests')
@@ -759,14 +776,8 @@ class FirestoreService {
     required String userId,
     required String clubId,
   }) async {
-    final normalizedUserId = _requireTrimmedValue(
-      userId,
-      fieldName: 'userId',
-    );
-    final normalizedClubId = _requireTrimmedValue(
-      clubId,
-      fieldName: 'clubId',
-    );
+    final normalizedUserId = _requireTrimmedValue(userId, fieldName: 'userId');
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
 
     final requestId = '${normalizedClubId}_$normalizedUserId';
     final requestRef = _db.collection('join_requests').doc(requestId);
@@ -979,7 +990,11 @@ class FirestoreService {
   String _requireTrimmedValue(String value, {required String fieldName}) {
     final normalized = value.trim();
     if (normalized.isEmpty) {
-      throw ArgumentError.value(value, fieldName, '$fieldName cannot be empty.');
+      throw ArgumentError.value(
+        value,
+        fieldName,
+        '$fieldName cannot be empty.',
+      );
     }
     return normalized;
   }
@@ -1004,10 +1019,7 @@ class FirestoreService {
     }
   }
 
-  void _validateGradient(
-    List<int> values, {
-    required String fieldName,
-  }) {
+  void _validateGradient(List<int> values, {required String fieldName}) {
     if (values.length < 2) {
       throw ArgumentError.value(
         values,
@@ -1102,6 +1114,8 @@ class FirestoreService {
     required String clubName,
     required String emoji,
     required String message,
+    required String link,
+    required String scanner,
     required String tag,
     required int tagColorValue,
   }) {
@@ -1110,6 +1124,8 @@ class FirestoreService {
       clubName: clubName,
       emoji: emoji,
       message: message,
+      link: link,
+      scanner: scanner,
       tag: tag,
       tagColorValue: tagColorValue,
     ).toFirestore(actorUid);
@@ -1121,6 +1137,8 @@ class FirestoreService {
     required String clubName,
     required String emoji,
     required String message,
+    required String link,
+    required String scanner,
     required String tag,
     required int tagColorValue,
   }) {
@@ -1129,6 +1147,8 @@ class FirestoreService {
       'clubName': clubName,
       'emoji': emoji,
       'message': message,
+      'link': link,
+      'scanner': scanner,
       'tag': tag,
       'tagColor': tagColorValue,
       'updatedBy': actorUid,

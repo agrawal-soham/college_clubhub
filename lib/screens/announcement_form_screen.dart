@@ -24,8 +24,7 @@ class AnnouncementFormScreen extends StatefulWidget {
   bool get isEditMode => existingAnnouncement != null;
 
   @override
-  State<AnnouncementFormScreen> createState() =>
-      _AnnouncementFormScreenState();
+  State<AnnouncementFormScreen> createState() => _AnnouncementFormScreenState();
 }
 
 class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
@@ -39,6 +38,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _messageController = TextEditingController();
+  final TextEditingController _linkController = TextEditingController();
+  final TextEditingController _scannerController = TextEditingController();
   final TextEditingController _tagController = TextEditingController();
   final FirestoreService _firestoreService = FirestoreService();
 
@@ -54,6 +55,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     super.initState();
     final existingAnnouncement = widget.existingAnnouncement;
     _messageController.text = existingAnnouncement?.message ?? '';
+    _linkController.text = existingAnnouncement?.link ?? '';
+    _scannerController.text = existingAnnouncement?.scanner ?? '';
     _tagController.text = existingAnnouncement?.tag ?? '';
     _selectedColor = existingAnnouncement?.tagColor ?? _presetColors.first;
   }
@@ -61,6 +64,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   @override
   void dispose() {
     _messageController.dispose();
+    _linkController.dispose();
+    _scannerController.dispose();
     _tagController.dispose();
     super.dispose();
   }
@@ -88,6 +93,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       clubName: widget.clubName,
       emoji: (widget.existingAnnouncement?.emoji ?? widget.defaultEmoji).trim(),
       message: _messageController.text.trim(),
+      link: _linkController.text.trim(),
+      scanner: _scannerController.text.trim(),
       tag: _tagController.text.trim(),
       tagColorValue: _selectedColor.value,
     );
@@ -234,7 +241,9 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF111111),
         foregroundColor: Colors.white,
-        title: Text(widget.isEditMode ? 'Edit Announcement' : 'Add Announcement'),
+        title: Text(
+          widget.isEditMode ? 'Edit Announcement' : 'Add Announcement',
+        ),
         actions: [
           if (widget.isEditMode)
             IconButton(
@@ -277,6 +286,42 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                   },
                 ),
                 const SizedBox(height: 18),
+                _buildLabel('LINK (OPTIONAL)'),
+                const SizedBox(height: 8),
+                _buildTextField(
+                  controller: _linkController,
+                  hintText: 'https://example.com',
+                  keyboardType: TextInputType.url,
+                  validator: (value) {
+                    final trimmed = (value ?? '').trim();
+                    if (trimmed.isEmpty) {
+                      return null;
+                    }
+                    if (!_isLikelyUrl(trimmed)) {
+                      return 'Enter a valid link.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                _buildLabel('SCANNER LINK (OPTIONAL)'),
+                const SizedBox(height: 8),
+                _buildTextField(
+                  controller: _scannerController,
+                  hintText: 'https://example.com/scan',
+                  keyboardType: TextInputType.url,
+                  validator: (value) {
+                    final trimmed = (value ?? '').trim();
+                    if (trimmed.isEmpty) {
+                      return null;
+                    }
+                    if (!_isLikelyUrl(trimmed)) {
+                      return 'Enter a valid scanner link.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
                 _buildLabel('TAG'),
                 const SizedBox(height: 8),
                 _buildTextField(
@@ -308,7 +353,9 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                           color: color,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: isSelected ? Colors.white : Colors.transparent,
+                            color: isSelected
+                                ? Colors.white
+                                : Colors.transparent,
                             width: 2,
                           ),
                         ),
@@ -374,6 +421,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     required String hintText,
     required String? Function(String?) validator,
     int maxLines = 1,
+    TextInputType? keyboardType,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -385,6 +433,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
         controller: controller,
         validator: validator,
         maxLines: maxLines,
+        keyboardType: keyboardType,
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: hintText,
@@ -397,5 +446,14 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
         ),
       ),
     );
+  }
+
+  bool _isLikelyUrl(String value) {
+    final parsed = Uri.tryParse(value);
+    if (parsed == null || !parsed.hasScheme) {
+      return false;
+    }
+    final scheme = parsed.scheme.toLowerCase();
+    return scheme == 'http' || scheme == 'https';
   }
 }

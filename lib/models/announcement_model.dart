@@ -9,6 +9,8 @@ class Announcement {
   final String clubName;
   final String emoji;
   final String message;
+  final String link;
+  final String scanner;
   final String tag;
   final DateTime createdAt;
   final Color tagColor;
@@ -19,6 +21,8 @@ class Announcement {
     required this.clubName,
     required this.emoji,
     required this.message,
+    required this.link,
+    required this.scanner,
     required this.tag,
     required this.createdAt,
     required this.tagColor,
@@ -31,6 +35,9 @@ class Announcement {
       clubName: data['clubName']?.toString() ?? data['club']?.toString() ?? '',
       emoji: data['emoji']?.toString() ?? '!',
       message: data['message']?.toString() ?? '',
+      link: data['link']?.toString() ?? data['url']?.toString() ?? '',
+      scanner:
+          data['scanner']?.toString() ?? data['scannerLink']?.toString() ?? '',
       tag: data['tag']?.toString() ?? 'Update',
       createdAt: _parseDate(
         data['createdAt'] ?? data['timestamp'] ?? data['date'],

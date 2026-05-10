@@ -5,6 +5,8 @@ class CreateAnnouncementRequest {
   final String clubName;
   final String emoji;
   final String message;
+  final String link;
+  final String scanner;
   final String tag;
   final int tagColorValue;
 
@@ -13,6 +15,8 @@ class CreateAnnouncementRequest {
     required this.clubName,
     required this.emoji,
     required this.message,
+    required this.link,
+    required this.scanner,
     required this.tag,
     required this.tagColorValue,
   });
@@ -23,6 +27,8 @@ class CreateAnnouncementRequest {
       'clubName': clubName.trim(),
       'emoji': emoji.trim(),
       'message': message.trim(),
+      'link': link.trim(),
+      'scanner': scanner.trim(),
       'tag': tag.trim(),
       'tagColor': tagColorValue,
       'createdBy': actorUid.trim(),

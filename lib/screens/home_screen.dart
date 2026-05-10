@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/announcement_model.dart';
 import '../models/club_model.dart';
@@ -358,9 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    clubs.sort(
-      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-    );
+    clubs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     final selectedClub = await showModalBottomSheet<Club>(
       context: context,
@@ -395,10 +394,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: clubs.length,
-                  separatorBuilder: (_, __) => Divider(
-                    height: 1,
-                    color: Colors.white.withOpacity(0.08),
-                  ),
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, color: Colors.white.withOpacity(0.08)),
                   itemBuilder: (context, index) {
                     final club = clubs[index];
                     return ListTile(
@@ -408,9 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       subtitle: Text(
                         club.tagline,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.45),
-                        ),
+                        style: TextStyle(color: Colors.white.withOpacity(0.45)),
                       ),
                       onTap: () => Navigator.pop(context, club),
                     );
@@ -816,106 +811,299 @@ class _HomeScreenState extends State<HomeScreen> {
       children: announcements.map((announcement) {
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1F1F1F),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.06)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              onTap: () => _showAnnouncementDetails(announcement),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1F1F1F),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Text(
-                            announcement.emoji,
-                            style: const TextStyle(fontSize: 16),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              announcement.clubName,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          announcement.relativeTime,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.white.withOpacity(0.35),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Text(
+                                announcement.emoji,
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  announcement.clubName,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        RoleGate(
-                          clubId: announcement.clubId,
-                          requiredRole: AccessRole.member,
-                          child: IconButton(
-                            onPressed: () => _openAnnouncementForm(announcement),
-                            icon: const Icon(
-                              Icons.edit_outlined,
-                              color: Colors.white,
-                              size: 18,
+                        const SizedBox(width: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              announcement.relativeTime,
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.white.withOpacity(0.35),
+                              ),
                             ),
-                            visualDensity: VisualDensity.compact,
-                          ),
+                            RoleGate(
+                              clubId: announcement.clubId,
+                              requiredRole: AccessRole.member,
+                              child: IconButton(
+                                onPressed: () =>
+                                    _openAnnouncementForm(announcement),
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Text(
+                      announcement.message,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withOpacity(0.6),
+                        height: 1.5,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: announcement.tagColor.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: announcement.tagColor.withOpacity(0.3),
+                        ),
+                      ),
+                      child: Text(
+                        announcement.tag,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: announcement.tagColor.withOpacity(0.9),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  announcement.message,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withOpacity(0.6),
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: announcement.tagColor.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: announcement.tagColor.withOpacity(0.3),
-                    ),
-                  ),
-                  child: Text(
-                    announcement.tag,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: announcement.tagColor.withOpacity(0.9),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         );
       }).toList(),
     );
+  }
+
+  Future<void> _showAnnouncementDetails(Announcement announcement) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final hasLink = announcement.link.trim().isNotEmpty;
+        final hasScanner = announcement.scanner.trim().isNotEmpty;
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1A1A),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          title: Row(
+            children: [
+              Text(announcement.emoji, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  announcement.clubName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  announcement.message,
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.85),
+                    height: 1.5,
+                    fontSize: 13,
+                  ),
+                ),
+                if (hasLink) ...[
+                  const SizedBox(height: 16),
+                  _buildAnnouncementAction(
+                    label: 'Open link',
+                    value: announcement.link,
+                    icon: Icons.link_outlined,
+                    onTap: () => _openExternalLink(announcement.link),
+                  ),
+                ],
+                if (hasScanner) ...[
+                  const SizedBox(height: 10),
+                  _buildAnnouncementAction(
+                    label: 'Open scanner',
+                    value: announcement.scanner,
+                    icon: Icons.qr_code_scanner_outlined,
+                    onTap: () => _openExternalLink(announcement.scanner),
+                  ),
+                ],
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text(
+                'Close',
+                style: TextStyle(color: Color(0xFFD4A017)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAnnouncementAction({
+    required String label,
+    required String value,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white.withOpacity(0.08)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: const Color(0xFFD4A017), size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.95),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.55),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.open_in_new_outlined,
+              color: Colors.white.withOpacity(0.5),
+              size: 16,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openExternalLink(String rawUrl) async {
+    final normalized = _normalizeUrl(rawUrl);
+    if (normalized == null) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This link looks invalid.'),
+          backgroundColor: Color(0xFF8B1A1A),
+        ),
+      );
+      return;
+    }
+
+    final success = await launchUrl(
+      normalized,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open the link.'),
+          backgroundColor: Color(0xFF8B1A1A),
+        ),
+      );
+    }
+  }
+
+  Uri? _normalizeUrl(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+    Uri? uri = Uri.tryParse(trimmed);
+    if (uri == null) {
+      return null;
+    }
+    if (!uri.hasScheme) {
+      uri = Uri.tryParse('https://$trimmed');
+    }
+    if (uri == null) {
+      return null;
+    }
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') {
+      return null;
+    }
+    return uri;
   }
 
   Widget _buildEmptyState({
