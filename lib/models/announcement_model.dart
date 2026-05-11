@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../utils/app_formatters.dart';
 
+enum AnnouncementVisibility { allUsers, clubMembersOnly }
+
 class Announcement {
   final String id;
   final String clubId;
@@ -11,6 +13,7 @@ class Announcement {
   final String message;
   final String link;
   final String scanner;
+  final AnnouncementVisibility visibility;
   final String tag;
   final DateTime createdAt;
   final Color tagColor;
@@ -23,6 +26,7 @@ class Announcement {
     required this.message,
     required this.link,
     required this.scanner,
+    required this.visibility,
     required this.tag,
     required this.createdAt,
     required this.tagColor,
@@ -38,6 +42,7 @@ class Announcement {
       link: data['link']?.toString() ?? data['url']?.toString() ?? '',
       scanner:
           data['scanner']?.toString() ?? data['scannerLink']?.toString() ?? '',
+      visibility: _parseVisibility(data['visibility']),
       tag: data['tag']?.toString() ?? 'Update',
       createdAt: _parseDate(
         data['createdAt'] ?? data['timestamp'] ?? data['date'],
@@ -51,6 +56,9 @@ class Announcement {
 
   String get relativeTime => formatRelativeTime(createdAt);
 
+  bool get isClubMembersOnly =>
+      visibility == AnnouncementVisibility.clubMembersOnly;
+
   static DateTime _parseDate(dynamic value) {
     if (value is Timestamp) {
       return value.toDate();
@@ -59,5 +67,13 @@ class Announcement {
       return value;
     }
     return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  static AnnouncementVisibility _parseVisibility(dynamic value) {
+    final normalized = value?.toString().trim().toLowerCase() ?? '';
+    if (normalized == 'club_members' || normalized == 'clubmembersonly') {
+      return AnnouncementVisibility.clubMembersOnly;
+    }
+    return AnnouncementVisibility.allUsers;
   }
 }

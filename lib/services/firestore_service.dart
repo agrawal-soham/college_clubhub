@@ -24,6 +24,10 @@ class FirestoreService {
     'Member',
     'Executive',
   };
+  static const Set<String> _allowedAnnouncementVisibility = <String>{
+    'all',
+    'club_members',
+  };
 
   Future<UserModel?> getUser(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
@@ -177,6 +181,7 @@ class FirestoreService {
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
     final link = request.link.trim();
     final scanner = request.scanner.trim();
+    final visibility = _normalizeAnnouncementVisibility(request.visibility);
     final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
 
     _validateMaxLength(
@@ -196,6 +201,7 @@ class FirestoreService {
             message: message,
             link: link,
             scanner: scanner,
+            visibility: visibility,
             tag: tag,
             tagColorValue: request.tagColorValue,
           ),
@@ -225,6 +231,7 @@ class FirestoreService {
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
     final link = request.link.trim();
     final scanner = request.scanner.trim();
+    final visibility = _normalizeAnnouncementVisibility(request.visibility);
     final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
 
     _validateMaxLength(
@@ -245,6 +252,7 @@ class FirestoreService {
             message: message,
             link: link,
             scanner: scanner,
+            visibility: visibility,
             tag: tag,
             tagColorValue: request.tagColorValue,
           ),
@@ -902,11 +910,33 @@ class FirestoreService {
     return past;
   }
 
-  Future<List<Announcement>> getAnnouncements({int? limit}) async {
+  Future<List<Announcement>> getAnnouncements({
+    required String viewerUid,
+    int? limit,
+  }) async {
+    final normalizedViewerUid = _requireTrimmedValue(
+      viewerUid,
+      fieldName: 'viewerUid',
+    );
     final snapshot = await _db.collection('announcements').get();
-    final announcements = snapshot.docs
+    final allAnnouncements = snapshot.docs
         .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
         .toList();
+    final membershipsSnapshot = await _db
+        .collection('memberships')
+        .where('userId', isEqualTo: normalizedViewerUid)
+        .get();
+    // Any role in `memberships` (Member or Executive) counts as "in the club".
+    final memberClubIds = membershipsSnapshot.docs
+        .map((doc) => doc.data()['clubId']?.toString() ?? '')
+        .where((clubId) => clubId.isNotEmpty)
+        .toSet();
+    final announcements = allAnnouncements.where((announcement) {
+      if (!announcement.isClubMembersOnly) {
+        return true;
+      }
+      return memberClubIds.contains(announcement.clubId);
+    }).toList();
     announcements.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     final cap = limit ?? 0;
@@ -921,7 +951,7 @@ class FirestoreService {
     final results = await Future.wait<dynamic>([
       getUserClubs(uid),
       getUpcomingEvents(limit: 10),
-      getAnnouncements(limit: 10),
+      getAnnouncements(viewerUid: uid, limit: 10),
     ]);
 
     return HomeData(
@@ -1029,6 +1059,21 @@ class FirestoreService {
     }
   }
 
+  String _normalizeAnnouncementVisibility(String rawVisibility) {
+    final normalized = _requireTrimmedValue(
+      rawVisibility,
+      fieldName: 'visibility',
+    ).toLowerCase();
+    if (!_allowedAnnouncementVisibility.contains(normalized)) {
+      throw ArgumentError.value(
+        rawVisibility,
+        'visibility',
+        'visibility must be one of ${_allowedAnnouncementVisibility.join(', ')}.',
+      );
+    }
+    return normalized;
+  }
+
   String _normalizeRole(String rawRole) {
     final normalized = _requireTrimmedValue(rawRole, fieldName: 'role');
     final lower = normalized.toLowerCase();
@@ -1116,6 +1161,7 @@ class FirestoreService {
     required String message,
     required String link,
     required String scanner,
+    required String visibility,
     required String tag,
     required int tagColorValue,
   }) {
@@ -1126,6 +1172,7 @@ class FirestoreService {
       message: message,
       link: link,
       scanner: scanner,
+      visibility: visibility,
       tag: tag,
       tagColorValue: tagColorValue,
     ).toFirestore(actorUid);
@@ -1139,6 +1186,7 @@ class FirestoreService {
     required String message,
     required String link,
     required String scanner,
+    required String visibility,
     required String tag,
     required int tagColorValue,
   }) {
@@ -1149,6 +1197,7 @@ class FirestoreService {
       'message': message,
       'link': link,
       'scanner': scanner,
+      'visibility': visibility,
       'tag': tag,
       'tagColor': tagColorValue,
       'updatedBy': actorUid,

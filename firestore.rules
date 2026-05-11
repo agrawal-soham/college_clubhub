@@ -189,6 +189,9 @@ service cloud.firestore {
             'clubName',
             'emoji',
             'message',
+            'link',
+            'scanner',
+            'visibility',
             'tag',
             'tagColor',
             'createdBy',
@@ -199,6 +202,9 @@ service cloud.firestore {
             'clubName',
             'emoji',
             'message',
+            'link',
+            'scanner',
+            'visibility',
             'tag',
             'tagColor',
             'createdBy',
@@ -208,6 +214,10 @@ service cloud.firestore {
           request.resource.data.clubName is string &&
           request.resource.data.emoji is string &&
           request.resource.data.message is string &&
+          request.resource.data.link is string &&
+          request.resource.data.scanner is string &&
+          request.resource.data.visibility is string &&
+          request.resource.data.visibility in ['all', 'club_members'] &&
           request.resource.data.tag is string &&
           request.resource.data.tagColor is int &&
           request.resource.data.createdBy is string;
@@ -219,6 +229,9 @@ service cloud.firestore {
             'clubName',
             'emoji',
             'message',
+            'link',
+            'scanner',
+            'visibility',
             'tag',
             'tagColor',
             'createdBy',
@@ -231,6 +244,9 @@ service cloud.firestore {
             'clubName',
             'emoji',
             'message',
+            'link',
+            'scanner',
+            'visibility',
             'tag',
             'tagColor',
             'createdBy',
@@ -242,6 +258,10 @@ service cloud.firestore {
           request.resource.data.clubName is string &&
           request.resource.data.emoji is string &&
           request.resource.data.message is string &&
+          request.resource.data.link is string &&
+          request.resource.data.scanner is string &&
+          request.resource.data.visibility is string &&
+          request.resource.data.visibility in ['all', 'club_members'] &&
           request.resource.data.tag is string &&
           request.resource.data.tagColor is int &&
           request.resource.data.createdBy == resource.data.createdBy &&

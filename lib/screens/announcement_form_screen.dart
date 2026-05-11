@@ -47,6 +47,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   bool _isSaving = false;
   String? _errorText;
   bool _didScheduleUnauthorizedPop = false;
+  AnnouncementVisibility _visibility = AnnouncementVisibility.allUsers;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -59,6 +60,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     _scannerController.text = existingAnnouncement?.scanner ?? '';
     _tagController.text = existingAnnouncement?.tag ?? '';
     _selectedColor = existingAnnouncement?.tagColor ?? _presetColors.first;
+    _visibility =
+        existingAnnouncement?.visibility ?? AnnouncementVisibility.allUsers;
   }
 
   @override
@@ -95,6 +98,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       message: _messageController.text.trim(),
       link: _linkController.text.trim(),
       scanner: _scannerController.text.trim(),
+      visibility:
+          _visibility == AnnouncementVisibility.allUsers ? 'all' : 'club_members',
       tag: _tagController.text.trim(),
       tagColorValue: _selectedColor.value,
     );
@@ -320,6 +325,59 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                     }
                     return null;
                   },
+                ),
+                const SizedBox(height: 18),
+                _buildLabel('VISIBLE TO'),
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F1F1F),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButtonFormField<AnnouncementVisibility>(
+                      value: _visibility,
+                      dropdownColor: const Color(0xFF1F1F1F),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      iconEnabledColor: const Color(0xFFD4A017),
+                      isExpanded: true,
+                      hint: Text(
+                        'Who can see this notice',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.4),
+                          fontSize: 14,
+                        ),
+                      ),
+                      items: const [
+                        DropdownMenuItem<AnnouncementVisibility>(
+                          value: AnnouncementVisibility.allUsers,
+                          child: Text('Everyone (all signed-in users)'),
+                        ),
+                        DropdownMenuItem<AnnouncementVisibility>(
+                          value: AnnouncementVisibility.clubMembersOnly,
+                          child: Text(
+                            'Club only (members & executives)',
+                          ),
+                        ),
+                      ],
+                      onChanged: _isSaving
+                          ? null
+                          : (AnnouncementVisibility? value) {
+                              if (value == null) {
+                                return;
+                              }
+                              setState(() => _visibility = value);
+                            },
+                      validator: (value) =>
+                          value == null ? 'Choose visibility.' : null,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 _buildLabel('TAG'),

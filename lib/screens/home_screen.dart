@@ -54,7 +54,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<List<Announcement>> _loadAnnouncements() {
-    return _firestoreService.getAnnouncements();
+    final user = _currentUser;
+    if (user == null) {
+      return Future.value(<Announcement>[]);
+    }
+    return _firestoreService.getAnnouncements(viewerUid: user.uid);
   }
 
   Future<void> _refreshHome() async {
@@ -892,26 +896,68 @@ class _HomeScreenState extends State<HomeScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: announcement.tagColor.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: announcement.tagColor.withOpacity(0.3),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: announcement.tagColor.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: announcement.tagColor.withOpacity(0.3),
+                            ),
+                          ),
+                          child: Text(
+                            announcement.tag,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: announcement.tagColor.withOpacity(0.9),
+                            ),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        announcement.tag,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: announcement.tagColor.withOpacity(0.9),
-                        ),
-                      ),
+                        if (announcement.isClubMembersOnly)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4A017).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(0xFFD4A017).withOpacity(0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.lock_outline,
+                                  size: 11,
+                                  color: const Color(0xFFD4A017)
+                                      .withOpacity(0.95),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Members only',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFFD4A017)
+                                        .withOpacity(0.95),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),

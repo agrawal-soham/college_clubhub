@@ -7,6 +7,7 @@ class CreateAnnouncementRequest {
   final String message;
   final String link;
   final String scanner;
+  final String visibility;
   final String tag;
   final int tagColorValue;
 
@@ -17,6 +18,7 @@ class CreateAnnouncementRequest {
     required this.message,
     required this.link,
     required this.scanner,
+    required this.visibility,
     required this.tag,
     required this.tagColorValue,
   });
@@ -29,6 +31,7 @@ class CreateAnnouncementRequest {
       'message': message.trim(),
       'link': link.trim(),
       'scanner': scanner.trim(),
+      'visibility': visibility.trim(),
       'tag': tag.trim(),
       'tagColor': tagColorValue,
       'createdBy': actorUid.trim(),
