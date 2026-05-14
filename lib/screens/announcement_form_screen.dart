@@ -6,6 +6,9 @@ import '../models/announcement_model.dart';
 import '../models/requests/create_announcement_request.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../utils/app_formatters.dart';
+
+enum _FeedShowMode { forever, until }
 
 class AnnouncementFormScreen extends StatefulWidget {
   const AnnouncementFormScreen({
@@ -48,8 +51,14 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   String? _errorText;
   bool _didScheduleUnauthorizedPop = false;
   AnnouncementVisibility _visibility = AnnouncementVisibility.allUsers;
+  _FeedShowMode _feedShowMode = _FeedShowMode.forever;
+  DateTime? _feedLastVisibleDay;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
+
+  static DateTime _endOfLocalCalendarDay(DateTime day) {
+    return DateTime(day.year, day.month, day.day, 23, 59, 59, 999);
+  }
 
   @override
   void initState() {
@@ -62,6 +71,14 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     _selectedColor = existingAnnouncement?.tagColor ?? _presetColors.first;
     _visibility =
         existingAnnouncement?.visibility ?? AnnouncementVisibility.allUsers;
+    final until = existingAnnouncement?.visibleUntil;
+    if (until != null) {
+      _feedShowMode = _FeedShowMode.until;
+      _feedLastVisibleDay = DateTime(until.year, until.month, until.day);
+    } else {
+      _feedShowMode = _FeedShowMode.forever;
+      _feedLastVisibleDay = null;
+    }
   }
 
   @override
@@ -86,6 +103,25 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       return;
     }
 
+    DateTime? visibleUntil;
+    if (_feedShowMode == _FeedShowMode.until) {
+      final day = _feedLastVisibleDay;
+      if (day == null) {
+        setState(() {
+          _errorText = 'Pick the last day this announcement should appear, or choose Keep showing.';
+        });
+        return;
+      }
+      final end = _endOfLocalCalendarDay(day);
+      if (!end.isAfter(DateTime.now())) {
+        setState(() {
+          _errorText = 'Choose today or a future date for the last visible day.';
+        });
+        return;
+      }
+      visibleUntil = end;
+    }
+
     setState(() {
       _isSaving = true;
       _errorText = null;
@@ -102,6 +138,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
           _visibility == AnnouncementVisibility.allUsers ? 'all' : 'club_members',
       tag: _tagController.text.trim(),
       tagColorValue: _selectedColor.value,
+      visibleUntil: visibleUntil,
     );
 
     try {
@@ -124,6 +161,9 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
 
       Navigator.pop(context, widget.isEditMode ? 'updated' : 'created');
     } catch (_) {
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _errorText = widget.isEditMode
             ? 'Could not update the announcement.'
@@ -197,6 +237,39 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  Future<void> _pickFeedLastVisibleDay() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final initial = _feedLastVisibleDay ?? today;
+    final safeInitial = initial.isBefore(today) ? today : initial;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: safeInitial,
+      firstDate: today,
+      lastDate: DateTime(today.year + 5, 12, 31),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: Color(0xFFD4A017),
+              surface: Color(0xFF1F1F1F),
+            ),
+            dialogTheme: const DialogThemeData(
+              backgroundColor: Color(0xFF1A1A1A),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _feedLastVisibleDay = DateTime(picked.year, picked.month, picked.day);
+        _feedShowMode = _FeedShowMode.until;
+      });
     }
   }
 
@@ -379,6 +452,108 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 18),
+                _buildLabel('SHOW IN HOME FEED UNTIL'),
+                const SizedBox(height: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F1F1F),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButtonFormField<_FeedShowMode>(
+                      value: _feedShowMode,
+                      dropdownColor: const Color(0xFF1F1F1F),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      iconEnabledColor: const Color(0xFFD4A017),
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem<_FeedShowMode>(
+                          value: _FeedShowMode.forever,
+                          child: Text('Keep showing (no end date)'),
+                        ),
+                        DropdownMenuItem<_FeedShowMode>(
+                          value: _FeedShowMode.until,
+                          child: Text('Last day on feed (pick a date)'),
+                        ),
+                      ],
+                      onChanged: _isSaving
+                          ? null
+                          : (_FeedShowMode? value) {
+                              if (value == null) {
+                                return;
+                              }
+                              setState(() {
+                                _feedShowMode = value;
+                                if (value == _FeedShowMode.forever) {
+                                  _feedLastVisibleDay = null;
+                                } else {
+                                  final n = DateTime.now();
+                                  _feedLastVisibleDay ??=
+                                      DateTime(n.year, n.month, n.day);
+                                }
+                              });
+                            },
+                    ),
+                  ),
+                ),
+                if (_feedShowMode == _FeedShowMode.until) ...[
+                  const SizedBox(height: 10),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _isSaving ? null : _pickFeedLastVisibleDay,
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1F1F1F),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Colors.white.withOpacity(0.07),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.calendar_today_outlined,
+                              size: 18,
+                              color: Colors.white.withOpacity(0.55),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                _feedLastVisibleDay == null
+                                    ? 'Tap to choose last visible day'
+                                    : 'Last visible day: ${formatLongDate(_feedLastVisibleDay!)}',
+                                style: TextStyle(
+                                  color: _feedLastVisibleDay == null
+                                      ? Colors.white.withOpacity(0.25)
+                                      : Colors.white,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: Colors.white.withOpacity(0.35),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 _buildLabel('TAG'),
                 const SizedBox(height: 8),

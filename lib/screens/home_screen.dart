@@ -10,6 +10,7 @@ import '../models/home_data_model.dart';
 import '../models/user_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../utils/app_formatters.dart'; //unused
 import '../widgets/role_gate.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
@@ -1008,6 +1009,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 13,
                   ),
                 ),
+                // if (announcement.visibleUntil != null) ...[
+                //   const SizedBox(height: 14),
+                //   Text(
+                //     'Home feed through ${formatLongDate(announcement.visibleUntil!)}',
+                //     style: TextStyle(
+                //       color: Colors.white.withOpacity(0.5),
+                //       fontSize: 12,
+                //     ),
+                //   ),
+                // ] else ...[
+                //   const SizedBox(height: 14),
+                //   Text(
+                //     'Home feed: no end date',
+                //     style: TextStyle(
+                //       color: Colors.white.withOpacity(0.5),
+                //       fontSize: 12,
+                //     ),
+                //   ),
+                // ],
                 if (hasLink) ...[
                   const SizedBox(height: 16),
                   _buildAnnouncementAction(

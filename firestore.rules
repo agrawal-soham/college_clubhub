@@ -196,6 +196,7 @@ service cloud.firestore {
             'tagColor',
             'createdBy',
             'createdAt',
+            'visibleUntil',
           ]) &&
           hasAllKeys([
             'clubId',
@@ -220,7 +221,9 @@ service cloud.firestore {
           request.resource.data.visibility in ['all', 'club_members'] &&
           request.resource.data.tag is string &&
           request.resource.data.tagColor is int &&
-          request.resource.data.createdBy is string;
+          request.resource.data.createdBy is string &&
+          (!request.resource.data.keys().hasAny(['visibleUntil']) ||
+            request.resource.data.visibleUntil is timestamp);
     }
 
     function announcementUpdateIsValid() {
@@ -238,6 +241,7 @@ service cloud.firestore {
             'createdAt',
             'updatedBy',
             'updatedAt',
+            'visibleUntil',
           ]) &&
           hasAllKeys([
             'clubId',
@@ -266,7 +270,9 @@ service cloud.firestore {
           request.resource.data.tagColor is int &&
           request.resource.data.createdBy == resource.data.createdBy &&
           request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedBy is string;
+          request.resource.data.updatedBy is string &&
+          (!request.resource.data.keys().hasAny(['visibleUntil']) ||
+            request.resource.data.visibleUntil is timestamp);
     }
 
     function clubCreateShapeIsValid() {

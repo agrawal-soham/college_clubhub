@@ -204,6 +204,7 @@ class FirestoreService {
             visibility: visibility,
             tag: tag,
             tagColorValue: request.tagColorValue,
+            visibleUntil: request.visibleUntil,
           ),
         );
     return docRef.id;
@@ -255,6 +256,7 @@ class FirestoreService {
             visibility: visibility,
             tag: tag,
             tagColorValue: request.tagColorValue,
+            visibleUntil: request.visibleUntil,
           ),
         );
   }
@@ -932,6 +934,9 @@ class FirestoreService {
         .where((clubId) => clubId.isNotEmpty)
         .toSet();
     final announcements = allAnnouncements.where((announcement) {
+      if (announcement.isExpiredInFeed) {
+        return false;
+      }
       if (!announcement.isClubMembersOnly) {
         return true;
       }
@@ -1164,6 +1169,7 @@ class FirestoreService {
     required String visibility,
     required String tag,
     required int tagColorValue,
+    DateTime? visibleUntil,
   }) {
     return CreateAnnouncementRequest(
       clubId: clubId,
@@ -1175,6 +1181,7 @@ class FirestoreService {
       visibility: visibility,
       tag: tag,
       tagColorValue: tagColorValue,
+      visibleUntil: visibleUntil,
     ).toFirestore(actorUid);
   }
 
@@ -1189,6 +1196,7 @@ class FirestoreService {
     required String visibility,
     required String tag,
     required int tagColorValue,
+    DateTime? visibleUntil,
   }) {
     return {
       'clubId': clubId,
@@ -1200,6 +1208,10 @@ class FirestoreService {
       'visibility': visibility,
       'tag': tag,
       'tagColor': tagColorValue,
+      if (visibleUntil != null)
+        'visibleUntil': Timestamp.fromDate(visibleUntil)
+      else
+        'visibleUntil': FieldValue.delete(),
       'updatedBy': actorUid,
       'updatedAt': FieldValue.serverTimestamp(),
     };

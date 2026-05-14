@@ -17,6 +17,8 @@ class Announcement {
   final String tag;
   final DateTime createdAt;
   final Color tagColor;
+  /// Last instant this announcement should appear in the feed (`null` = no end).
+  final DateTime? visibleUntil;
 
   const Announcement({
     required this.id,
@@ -30,6 +32,7 @@ class Announcement {
     required this.tag,
     required this.createdAt,
     required this.tagColor,
+    this.visibleUntil,
   });
 
   factory Announcement.fromFirestore(Map<String, dynamic> data, String id) {
@@ -51,6 +54,7 @@ class Announcement {
         data['tagColor'] ?? data['color'],
         fallback: const Color(0xFFD4A017),
       ),
+      visibleUntil: _parseOptionalTimestamp(data['visibleUntil']),
     );
   }
 
@@ -58,6 +62,25 @@ class Announcement {
 
   bool get isClubMembersOnly =>
       visibility == AnnouncementVisibility.clubMembersOnly;
+
+  /// After this instant the announcement is hidden from the home feed.
+  bool get isExpiredInFeed {
+    final until = visibleUntil;
+    if (until == null) {
+      return false;
+    }
+    return DateTime.now().isAfter(until);
+  }
+
+  static DateTime? _parseOptionalTimestamp(dynamic value) {
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+    if (value is DateTime) {
+      return value;
+    }
+    return null;
+  }
 
   static DateTime _parseDate(dynamic value) {
     if (value is Timestamp) {

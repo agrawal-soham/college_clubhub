@@ -10,6 +10,8 @@ class CreateAnnouncementRequest {
   final String visibility;
   final String tag;
   final int tagColorValue;
+  /// End of the last day the announcement should appear in the feed (`null` = forever).
+  final DateTime? visibleUntil;
 
   const CreateAnnouncementRequest({
     required this.clubId,
@@ -21,10 +23,11 @@ class CreateAnnouncementRequest {
     required this.visibility,
     required this.tag,
     required this.tagColorValue,
+    this.visibleUntil,
   });
 
   Map<String, dynamic> toFirestore(String actorUid) {
-    return {
+    final map = <String, dynamic>{
       'clubId': clubId.trim(),
       'clubName': clubName.trim(),
       'emoji': emoji.trim(),
@@ -37,5 +40,10 @@ class CreateAnnouncementRequest {
       'createdBy': actorUid.trim(),
       'createdAt': FieldValue.serverTimestamp(),
     };
+    final until = visibleUntil;
+    if (until != null) {
+      map['visibleUntil'] = Timestamp.fromDate(until);
+    }
+    return map;
   }
 }
