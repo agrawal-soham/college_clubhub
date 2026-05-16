@@ -17,6 +17,7 @@ class Announcement {
   final String tag;
   final DateTime createdAt;
   final Color tagColor;
+
   /// Last instant this announcement should appear in the feed (`null` = no end).
   final DateTime? visibleUntil;
 
@@ -62,6 +63,15 @@ class Announcement {
 
   bool get isClubMembersOnly =>
       visibility == AnnouncementVisibility.clubMembersOnly;
+
+  bool get isExpiringSoon {
+    final until = visibleUntil;
+    if (until == null) {
+      return false;
+    }
+    final now = DateTime.now();
+    return until.isAfter(now) && until.difference(now).inHours < 24;
+  }
 
   /// After this instant the announcement is hidden from the home feed.
   bool get isExpiredInFeed {

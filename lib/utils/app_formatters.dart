@@ -94,3 +94,65 @@ String formatRelativeTime(DateTime timestamp) {
 
   return formatShortDate(timestamp);
 }
+
+String formatRelativeTimeLong(DateTime timestamp) {
+  final now = DateTime.now();
+  final difference = now.difference(timestamp);
+
+  if (difference.inMinutes < 1) {
+    return 'just now';
+  }
+  if (difference.inHours < 1) {
+    final minutes = difference.inMinutes;
+    return minutes == 1 ? '1 min ago' : '$minutes min ago';
+  }
+  if (difference.inDays < 1) {
+    final hours = difference.inHours;
+    return hours == 1 ? '1 hour ago' : '$hours hours ago';
+  }
+  if (difference.inDays < 7) {
+    final days = difference.inDays;
+    return days == 1 ? '1 day ago' : '$days days ago';
+  }
+
+  return formatShortDate(timestamp);
+}
+
+String formatExpiryHint(DateTime? visibleUntil) {
+  if (visibleUntil == null) {
+    return '';
+  }
+
+  final now = DateTime.now();
+  if (visibleUntil.isBefore(now)) {
+    return 'Expired';
+  }
+
+  final difference = visibleUntil.difference(now);
+  if (difference.inHours < 1) {
+    final minutes = difference.inMinutes.clamp(1, 59);
+    return minutes == 1 ? 'Ends in 1 min' : 'Ends in $minutes min';
+  }
+
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final endDay = DateTime(
+    visibleUntil.year,
+    visibleUntil.month,
+    visibleUntil.day,
+  );
+
+  if (endDay == tomorrow) {
+    return 'Ends tomorrow';
+  }
+
+  if (difference.inHours < 24) {
+    final hours = difference.inHours;
+    return hours == 1 ? 'Ends in 1 hour' : 'Ends in $hours hours';
+  }
+
+  if (difference.inDays < 2) {
+    return 'Ends soon';
+  }
+
+  return 'Ends ${formatShortDate(visibleUntil)}';
+}

@@ -10,12 +10,16 @@ import '../models/home_data_model.dart';
 import '../models/user_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
-import '../utils/app_formatters.dart'; //unused
+import '../utils/app_formatters.dart';
 import '../widgets/role_gate.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
 import 'profile_screen.dart';
+
+enum _NoticeFilter { all, myClubs, membersOnly, expiringSoon }
+
+enum _NoticeSort { newest, oldest, expiringSoon }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,9 +30,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+  final TextEditingController _noticeSearchController = TextEditingController();
   int _selectedIndex = 0;
   late Future<HomeData> _homeFuture;
   late Future<List<Announcement>> _announcementsFuture;
+  DateTime? _announcementsLastUpdatedAt;
+  String _noticeSearchQuery = '';
+  _NoticeFilter _selectedNoticeFilter = _NoticeFilter.all;
+  _NoticeSort _selectedNoticeSort = _NoticeSort.newest;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -37,6 +46,12 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _homeFuture = _loadHomeData();
     _announcementsFuture = _loadAnnouncements();
+  }
+
+  @override
+  void dispose() {
+    _noticeSearchController.dispose();
+    super.dispose();
   }
 
   Future<HomeData> _loadHomeData() {
@@ -59,7 +74,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (user == null) {
       return Future.value(<Announcement>[]);
     }
-    return _firestoreService.getAnnouncements(viewerUid: user.uid);
+    return _firestoreService.getAnnouncements(viewerUid: user.uid).then((
+      items,
+    ) {
+      _announcementsLastUpdatedAt = DateTime.now();
+      return items;
+    });
   }
 
   Future<void> _refreshHome() async {
@@ -283,6 +303,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final announcements = snapshot.data ?? <Announcement>[];
         final memberships = context.watch<UserMembershipProvider>();
         final hasMemberships = memberships.roleByClubId.isNotEmpty;
+        final filteredAnnouncements = _applyNoticeFilters(
+          announcements: announcements,
+          memberships: memberships,
+        );
 
         return SafeArea(
           child: RefreshIndicator(
@@ -299,9 +323,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
+                    const Text(
                       'Notices',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -324,8 +348,41 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      _announcementsLastUpdatedAt == null
+                          ? 'Updated just now'
+                          : 'Updated ${formatRelativeTimeLong(_announcementsLastUpdatedAt!)}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withOpacity(0.45),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${filteredAnnouncements.length} shown',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white.withOpacity(0.4),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _buildNoticeSearchField(),
+                const SizedBox(height: 12),
+                _buildNoticeControls(),
                 const SizedBox(height: 14),
-                _buildAnnouncements(announcements),
+                _buildAnnouncementList(
+                  filteredAnnouncements,
+                  hasMemberships: hasMemberships,
+                  isFiltered:
+                      _selectedNoticeFilter != _NoticeFilter.all ||
+                      _selectedNoticeSort != _NoticeSort.newest ||
+                      _noticeSearchQuery.trim().isNotEmpty,
+                ),
               ],
             ),
           ),
@@ -365,6 +422,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     clubs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    if (!mounted) {
+      return;
+    }
 
     final selectedClub = await showModalBottomSheet<Club>(
       context: context,
@@ -399,7 +459,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: clubs.length,
-                  separatorBuilder: (_, __) =>
+                  separatorBuilder: (context, index) =>
                       Divider(height: 1, color: Colors.white.withOpacity(0.08)),
                   itemBuilder: (context, index) {
                     final club = clubs[index];
@@ -688,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: events.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        separatorBuilder: (context, index) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final event = events[index];
           return Container(
@@ -803,12 +863,42 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAnnouncements(List<Announcement> announcements) {
+    return _buildAnnouncementList(
+      announcements,
+      hasMemberships: context
+          .watch<UserMembershipProvider>()
+          .roleByClubId
+          .isNotEmpty,
+      isFiltered: false,
+    );
+  }
+
+  Widget _buildAnnouncementList(
+    List<Announcement> announcements, {
+    required bool hasMemberships,
+    required bool isFiltered,
+  }) {
     if (announcements.isEmpty) {
       return _buildEmptyState(
         icon: Icons.campaign_outlined,
-        title: 'No announcements found.',
-        message:
-            'Add announcement documents in Firestore to populate this section.',
+        title: isFiltered
+            ? 'No notices match these filters.'
+            : 'No notices yet.',
+        message: isFiltered
+            ? 'Try a different search, filter, or sort to find more notices.'
+            : 'Join a club to see member notices or create one for your community.',
+        actions: [
+          _EmptyStateAction(
+            label: 'Join a club',
+            onTap: () => setState(() => _selectedIndex = 1),
+          ),
+          if (hasMemberships)
+            _EmptyStateAction(
+              label: 'Create notice',
+              onTap: _showAnnouncementClubPicker,
+              isPrimary: true,
+            ),
+        ],
       );
     }
 
@@ -933,7 +1023,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: const Color(0xFFD4A017).withOpacity(0.12),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFFD4A017).withOpacity(0.35),
+                                color: const Color(
+                                  0xFFD4A017,
+                                ).withOpacity(0.35),
                               ),
                             ),
                             child: Row(
@@ -942,8 +1034,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Icon(
                                   Icons.lock_outline,
                                   size: 11,
-                                  color: const Color(0xFFD4A017)
-                                      .withOpacity(0.95),
+                                  color: const Color(
+                                    0xFFD4A017,
+                                  ).withOpacity(0.95),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -951,11 +1044,40 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(0xFFD4A017)
-                                        .withOpacity(0.95),
+                                    color: const Color(
+                                      0xFFD4A017,
+                                    ).withOpacity(0.95),
                                   ),
                                 ),
                               ],
+                            ),
+                          ),
+                        if (announcement.visibleUntil != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: announcement.isExpiringSoon
+                                  ? const Color(0xFF8B1A1A).withOpacity(0.15)
+                                  : Colors.white.withOpacity(0.06),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: announcement.isExpiringSoon
+                                    ? const Color(0xFF8B1A1A).withOpacity(0.35)
+                                    : Colors.white.withOpacity(0.08),
+                              ),
+                            ),
+                            child: Text(
+                              formatExpiryHint(announcement.visibleUntil),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: announcement.isExpiringSoon
+                                    ? const Color(0xFFFFB4B4)
+                                    : Colors.white.withOpacity(0.72),
+                              ),
                             ),
                           ),
                       ],
@@ -1009,25 +1131,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 13,
                   ),
                 ),
-                // if (announcement.visibleUntil != null) ...[
-                //   const SizedBox(height: 14),
-                //   Text(
-                //     'Home feed through ${formatLongDate(announcement.visibleUntil!)}',
-                //     style: TextStyle(
-                //       color: Colors.white.withOpacity(0.5),
-                //       fontSize: 12,
-                //     ),
-                //   ),
-                // ] else ...[
-                //   const SizedBox(height: 14),
-                //   Text(
-                //     'Home feed: no end date',
-                //     style: TextStyle(
-                //       color: Colors.white.withOpacity(0.5),
-                //       fontSize: 12,
-                //     ),
-                //   ),
-                // ],
+                const SizedBox(height: 14),
+                Text(
+                  announcement.visibleUntil == null
+                      ? 'Home feed visibility: no end date'
+                      : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
+                  style: TextStyle(
+                    color: Colors.white.withOpacity(0.5),
+                    fontSize: 12,
+                  ),
+                ),
+                if (announcement.visibleUntil != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.45),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
                 if (hasLink) ...[
                   const SizedBox(height: 16),
                   _buildAnnouncementAction(
@@ -1176,6 +1299,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required String title,
     required String message,
+    List<_EmptyStateAction> actions = const <_EmptyStateAction>[],
   }) {
     return Container(
       width: double.infinity,
@@ -1208,8 +1332,241 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 1.5,
             ),
           ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: actions.map(_buildEmptyStateActionButton).toList(),
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildNoticeSearchField() {
+    return TextField(
+      controller: _noticeSearchController,
+      onChanged: (value) {
+        setState(() => _noticeSearchQuery = value);
+      },
+      style: const TextStyle(color: Colors.white),
+      decoration: InputDecoration(
+        hintText: 'Search by club, tag, or message',
+        hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
+        prefixIcon: const Icon(Icons.search, color: Color(0xFFD4A017)),
+        suffixIcon: _noticeSearchQuery.trim().isEmpty
+            ? null
+            : IconButton(
+                onPressed: () {
+                  _noticeSearchController.clear();
+                  setState(() => _noticeSearchQuery = '');
+                },
+                icon: const Icon(Icons.close, color: Colors.white70),
+              ),
+        filled: true,
+        fillColor: const Color(0xFF1A1A1A),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.06)),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          borderSide: BorderSide(color: Color(0xFFD4A017)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoticeControls() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _buildNoticeChip(
+                label: 'All',
+                isSelected: _selectedNoticeFilter == _NoticeFilter.all,
+                onTap: () => setState(() {
+                  _selectedNoticeFilter = _NoticeFilter.all;
+                }),
+              ),
+              _buildNoticeChip(
+                label: 'My clubs',
+                isSelected: _selectedNoticeFilter == _NoticeFilter.myClubs,
+                onTap: () => setState(() {
+                  _selectedNoticeFilter = _NoticeFilter.myClubs;
+                }),
+              ),
+              _buildNoticeChip(
+                label: 'Members only',
+                isSelected: _selectedNoticeFilter == _NoticeFilter.membersOnly,
+                onTap: () => setState(() {
+                  _selectedNoticeFilter = _NoticeFilter.membersOnly;
+                }),
+              ),
+              _buildNoticeChip(
+                label: 'Expiring soon',
+                isSelected: _selectedNoticeFilter == _NoticeFilter.expiringSoon,
+                onTap: () => setState(() {
+                  _selectedNoticeFilter = _NoticeFilter.expiringSoon;
+                }),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A1A1A),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withOpacity(0.06)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<_NoticeSort>(
+              value: _selectedNoticeSort,
+              dropdownColor: const Color(0xFF1A1A1A),
+              iconEnabledColor: const Color(0xFFD4A017),
+              style: const TextStyle(color: Colors.white),
+              items: const [
+                DropdownMenuItem(
+                  value: _NoticeSort.newest,
+                  child: Text('Sort: Newest'),
+                ),
+                DropdownMenuItem(
+                  value: _NoticeSort.oldest,
+                  child: Text('Sort: Oldest'),
+                ),
+                DropdownMenuItem(
+                  value: _NoticeSort.expiringSoon,
+                  child: Text('Sort: Expiring soon'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value == null) {
+                  return;
+                }
+                setState(() => _selectedNoticeSort = value);
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNoticeChip({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: FilterChip(
+        label: Text(label),
+        selected: isSelected,
+        onSelected: (_) => onTap(),
+        backgroundColor: const Color(0xFF1A1A1A),
+        selectedColor: const Color(0xFFD4A017).withOpacity(0.16),
+        checkmarkColor: const Color(0xFFD4A017),
+        labelStyle: TextStyle(
+          color: isSelected
+              ? const Color(0xFFD4A017)
+              : Colors.white.withOpacity(0.72),
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
+        side: BorderSide(
+          color: isSelected
+              ? const Color(0xFFD4A017).withOpacity(0.35)
+              : Colors.white.withOpacity(0.06),
+        ),
+      ),
+    );
+  }
+
+  List<Announcement> _applyNoticeFilters({
+    required List<Announcement> announcements,
+    required UserMembershipProvider memberships,
+  }) {
+    final query = _noticeSearchQuery.trim().toLowerCase();
+    final filtered = announcements.where((announcement) {
+      final matchesQuery =
+          query.isEmpty ||
+          announcement.clubName.toLowerCase().contains(query) ||
+          announcement.tag.toLowerCase().contains(query) ||
+          announcement.message.toLowerCase().contains(query);
+      if (!matchesQuery) {
+        return false;
+      }
+
+      return switch (_selectedNoticeFilter) {
+        _NoticeFilter.all => true,
+        _NoticeFilter.myClubs => memberships.roleByClubId.containsKey(
+          announcement.clubId.trim(),
+        ),
+        _NoticeFilter.membersOnly => announcement.isClubMembersOnly,
+        _NoticeFilter.expiringSoon => announcement.isExpiringSoon,
+      };
+    }).toList();
+
+    filtered.sort((left, right) {
+      return switch (_selectedNoticeSort) {
+        _NoticeSort.newest => right.createdAt.compareTo(left.createdAt),
+        _NoticeSort.oldest => left.createdAt.compareTo(right.createdAt),
+        _NoticeSort.expiringSoon => _compareAnnouncementsByExpiry(left, right),
+      };
+    });
+
+    return filtered;
+  }
+
+  int _compareAnnouncementsByExpiry(Announcement left, Announcement right) {
+    final leftUntil = left.visibleUntil;
+    final rightUntil = right.visibleUntil;
+    if (leftUntil == null && rightUntil == null) {
+      return right.createdAt.compareTo(left.createdAt);
+    }
+    if (leftUntil == null) {
+      return 1;
+    }
+    if (rightUntil == null) {
+      return -1;
+    }
+    final expiryComparison = leftUntil.compareTo(rightUntil);
+    if (expiryComparison != 0) {
+      return expiryComparison;
+    }
+    return right.createdAt.compareTo(left.createdAt);
+  }
+
+  Widget _buildEmptyStateActionButton(_EmptyStateAction action) {
+    if (action.isPrimary) {
+      return ElevatedButton(
+        onPressed: action.onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFFD4A017),
+          foregroundColor: Colors.black,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        ),
+        child: Text(action.label),
+      );
+    }
+
+    return OutlinedButton(
+      onPressed: action.onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withOpacity(0.12)),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      ),
+      child: Text(action.label),
     );
   }
 
@@ -1259,4 +1616,16 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _EmptyStateAction {
+  const _EmptyStateAction({
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
 }
