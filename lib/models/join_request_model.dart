@@ -27,10 +27,7 @@ class JoinRequestModel {
   bool get isApproved => status == 'approved';
   bool get isRejected => status == 'rejected';
 
-  factory JoinRequestModel.fromFirestore(
-    Map<String, dynamic> data,
-    String id,
-  ) {
+  factory JoinRequestModel.fromFirestore(Map<String, dynamic> data, String id) {
     return JoinRequestModel(
       id: id,
       userId: data['userId']?.toString() ?? '',

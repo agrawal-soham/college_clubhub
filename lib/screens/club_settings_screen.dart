@@ -105,10 +105,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   }) async {
     final memberships = context.read<UserMembershipProvider>();
     if (!memberships.isAppAdmin) {
-      _showSnackBar(
-        'Only admins can manage club member roles.',
-        isError: true,
-      );
+      _showSnackBar('Only admins can manage club member roles.', isError: true);
       return;
     }
 
@@ -122,10 +119,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     if (member.role.toLowerCase() == 'executive' &&
         newRole == 'Member' &&
         executiveCount <= 1) {
-      _showSnackBar(
-        'A club must have at least one executive.',
-        isError: true,
-      );
+      _showSnackBar('A club must have at least one executive.', isError: true);
       return;
     }
 
@@ -241,10 +235,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   Future<void> _deleteClub(Club club) async {
     final memberships = context.read<UserMembershipProvider>();
     if (!memberships.isAppAdmin) {
-      _showSnackBar(
-        'Only admins can delete clubs.',
-        isError: true,
-      );
+      _showSnackBar('Only admins can delete clubs.', isError: true);
       return;
     }
 
@@ -253,7 +244,10 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
       builder: (context) {
         return AlertDialog(
           backgroundColor: const Color(0xFF1A1A1A),
-          title: const Text('Delete Club', style: TextStyle(color: Colors.white)),
+          title: const Text(
+            'Delete Club',
+            style: TextStyle(color: Colors.white),
+          ),
           content: Text(
             'Delete ${club.name}? This removes the club, its members, events, and notices.',
             style: TextStyle(color: Colors.white.withOpacity(0.75)),
@@ -308,8 +302,8 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final memberships = context.watch<UserMembershipProvider>();
-    final isAllowed = memberships.isAppAdmin ||
-        memberships.isExecutive(widget.clubId);
+    final isAllowed =
+        memberships.isAppAdmin || memberships.isExecutive(widget.clubId);
 
     if (memberships.isLoading && !memberships.hasLoaded) {
       return const Scaffold(
@@ -413,8 +407,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                           label: const Text('EDIT CLUB DETAILS'),
                         ),
                       ),
-                    if (memberships.isAppAdmin)
-                      const SizedBox(height: 12),
+                    if (memberships.isAppAdmin) const SizedBox(height: 12),
                     if (memberships.isAppAdmin)
                       SizedBox(
                         width: double.infinity,
@@ -454,7 +447,9 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (data.members.isEmpty)
-                      _buildEmptyState('No members were found for this club yet.')
+                      _buildEmptyState(
+                        'No members were found for this club yet.',
+                      )
                     else
                       ...data.members.map(
                         (member) => _buildMemberCard(
@@ -526,9 +521,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFD4A017).withOpacity(0.15),
-        ),
+        border: Border.all(color: const Color(0xFFD4A017).withOpacity(0.15)),
       ),
       child: Row(
         children: [

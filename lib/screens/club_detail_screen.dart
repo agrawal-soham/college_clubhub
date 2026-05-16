@@ -90,8 +90,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
         final errorMsg = wasMember
             ? 'Could not leave the club.'
             : hadPending
-                ? 'Could not cancel the request.'
-                : 'Could not send join request.';
+            ? 'Could not cancel the request.'
+            : 'Could not send join request.';
         _showSnackBar(errorMsg, isError: true);
       }
     } finally {
@@ -101,10 +101,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     }
   }
 
-  Future<void> _openEventForm({
-    required Club club,
-    Event? event,
-  }) async {
+  Future<void> _openEventForm({required Club club, Event? event}) async {
     final memberships = context.read<UserMembershipProvider>();
     final result = await Navigator.push<String>(
       context,
@@ -376,10 +373,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildHero(
-    ClubDetailData detail,
-    UserMembershipProvider memberships,
-  ) {
+  Widget _buildHero(ClubDetailData detail, UserMembershipProvider memberships) {
     final club = detail.club;
     final role = memberships.roleInClub(club.id);
     final isMember = memberships.isMember(club.id);
@@ -438,7 +432,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
             runSpacing: 10,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withOpacity(0.22),
                   borderRadius: BorderRadius.circular(20),
@@ -463,8 +460,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                   backgroundColor: isMember
                       ? Colors.white.withOpacity(0.12)
                       : hasPending
-                          ? Colors.white.withOpacity(0.12)
-                          : const Color(0xFFD4A017),
+                      ? Colors.white.withOpacity(0.12)
+                      : const Color(0xFFD4A017),
                   foregroundColor: isMember || hasPending
                       ? Colors.white
                       : Colors.black,
@@ -488,8 +485,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                         isMember
                             ? 'LEAVE CLUB'
                             : hasPending
-                                ? 'CANCEL REQUEST'
-                                : 'REQUEST TO JOIN',
+                            ? 'CANCEL REQUEST'
+                            : 'REQUEST TO JOIN',
                       ),
               ),
               RoleGate(
@@ -637,9 +634,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
         if (upcomingEvents.isEmpty)
           _buildEmptyState('No upcoming events for this club.')
         else
-          ...upcomingEvents.take(3).map(
-            (event) => _buildUpcomingEventCard(club, event),
-          ),
+          ...upcomingEvents
+              .take(3)
+              .map((event) => _buildUpcomingEventCard(club, event)),
       ],
     );
   }

@@ -6,6 +6,7 @@ import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import 'club_detail_screen.dart';
 import 'club_form_screen.dart';
+import '../widgets/glass_card.dart';
 
 class ClubScreen extends StatefulWidget {
   const ClubScreen({super.key});
@@ -67,7 +68,7 @@ class _ClubScreenState extends State<ClubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: FutureBuilder<List<Club>>(
           future: _clubsFuture,
@@ -235,10 +236,11 @@ class _ClubScreenState extends State<ClubScreen> {
         final result = await Navigator.push<String>(
           context,
           MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
-              value: memberships,
-              child: ClubDetailScreen(club: club),
-            ),
+            builder: (_) =>
+                ChangeNotifierProvider<UserMembershipProvider>.value(
+                  value: memberships,
+                  child: ClubDetailScreen(club: club),
+                ),
           ),
         );
 
@@ -250,69 +252,63 @@ class _ClubScreenState extends State<ClubScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                result == 'deleted'
-                    ? 'Club deleted.'
-                    : 'Club updated.',
+                result == 'deleted' ? 'Club deleted.' : 'Club updated.',
               ),
               backgroundColor: const Color(0xFF1F1F1F),
             ),
           );
         }
       },
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: club.cardGradient),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withOpacity(0.07)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(club.emoji, style: const TextStyle(fontSize: 28)),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.08),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      club.category,
-                      style: TextStyle(
-                        fontSize: 8,
-                        color: Colors.white.withOpacity(0.7),
-                        fontWeight: FontWeight.w600,
-                      ),
+      child: GlassCard(
+        padding: const EdgeInsets.all(14),
+        borderRadius: 18,
+        backgroundGradient: club.cardGradient,
+        imageAssetPath: club.imageAssetPath,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(club.emoji, style: const TextStyle(fontSize: 28)),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    club.category,
+                    style: TextStyle(
+                      fontSize: 8,
+                      color: Colors.white.withOpacity(0.7),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-              ),
-              const Spacer(),
-              Text(
-                club.name,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
                 ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              club.name,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
               ),
-              const SizedBox(height: 3),
-              Text(
-                '${club.memberCount} members',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: Colors.white.withOpacity(0.45),
-                ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              '${club.memberCount} members',
+              style: TextStyle(
+                fontSize: 10,
+                color: Colors.white.withOpacity(0.45),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

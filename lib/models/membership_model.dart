@@ -11,10 +11,7 @@ class MembershipModel {
     required this.role,
   });
 
-  factory MembershipModel.fromFirestore(
-    Map<String, dynamic> data,
-    String id,
-  ) {
+  factory MembershipModel.fromFirestore(Map<String, dynamic> data, String id) {
     return MembershipModel(
       id: id,
       userId: data['userId']?.toString() ?? '',

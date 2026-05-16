@@ -10,6 +10,7 @@ class CreateAnnouncementRequest {
   final String visibility;
   final String tag;
   final int tagColorValue;
+
   /// End of the last day the announcement should appear in the feed (`null` = forever).
   final DateTime? visibleUntil;
 

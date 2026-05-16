@@ -27,7 +27,8 @@ class UserMembershipProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get hasLoaded => _hasLoaded;
   bool get isAppAdmin => _isAppAdmin;
-  Map<String, String> get roleByClubId => Map<String, String>.unmodifiable(_roleByClubId);
+  Map<String, String> get roleByClubId =>
+      Map<String, String>.unmodifiable(_roleByClubId);
 
   String? roleInClub(String clubId) {
     return _roleByClubId[clubId.trim()];

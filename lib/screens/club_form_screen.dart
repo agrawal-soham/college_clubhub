@@ -97,7 +97,9 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
     final existingPreset = _ThemePreset(
       name: 'Current Theme',
-      cardGradientValues: club.cardGradient.map((color) => color.value).toList(),
+      cardGradientValues: club.cardGradient
+          .map((color) => color.value)
+          .toList(),
       bannerGradientValues: club.bannerGradient
           .map((color) => color.value)
           .toList(),
@@ -154,7 +156,10 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
           request: request,
         );
       } else {
-        await _firestoreService.createClub(actorUid: user.uid, request: request);
+        await _firestoreService.createClub(
+          actorUid: user.uid,
+          request: request,
+        );
       }
 
       if (!mounted) {
@@ -336,7 +341,9 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                 _buildLabel('THEME'),
                 const SizedBox(height: 10),
                 Column(
-                  children: List<Widget>.generate(_themePresets.length, (index) {
+                  children: List<Widget>.generate(_themePresets.length, (
+                    index,
+                  ) {
                     final preset = _themePresets[index];
                     final isSelected = _selectedThemeIndex == index;
                     return Padding(
@@ -425,7 +432,9 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                               color: Colors.black,
                             ),
                           )
-                        : Text(widget.isEditMode ? 'SAVE CHANGES' : 'CREATE CLUB'),
+                        : Text(
+                            widget.isEditMode ? 'SAVE CHANGES' : 'CREATE CLUB',
+                          ),
                   ),
                 ),
               ],

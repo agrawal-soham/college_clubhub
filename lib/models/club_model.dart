@@ -16,6 +16,7 @@ class Club {
   final String location;
   final List<Color> cardGradient;
   final List<Color> bannerGradient;
+  final String? imageAssetPath;
 
   const Club({
     required this.id,
@@ -31,6 +32,7 @@ class Club {
     required this.location,
     required this.cardGradient,
     required this.bannerGradient,
+    this.imageAssetPath,
   });
 
   factory Club.fromFirestore(
@@ -69,6 +71,11 @@ class Club {
         data['bannerGradient'] ?? data['bannerColors'] ?? data['bannerColor'],
         fallback: cardGradient,
       ),
+      imageAssetPath:
+          (id.toLowerCase() == 'aasf' ||
+              data['name']?.toString().toLowerCase() == 'aasf')
+          ? 'assets/aasf.png'
+          : data['imageAssetPath']?.toString(),
     );
   }
 
@@ -87,6 +94,7 @@ class Club {
       location: location,
       cardGradient: cardGradient,
       bannerGradient: bannerGradient,
+      imageAssetPath: imageAssetPath,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,9 @@ import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import '../utils/app_formatters.dart';
 import '../widgets/role_gate.dart';
+import '../widgets/glass_card.dart';
+import '../widgets/neon_background.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
@@ -166,54 +170,59 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: Colors.transparent,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF111111),
+          color: const Color(0xFF111111).withOpacity(0.8),
           border: Border(
             top: BorderSide(color: Colors.white.withOpacity(0.07), width: 1),
           ),
         ),
-        child: BottomNavigationBar(
-          currentIndex: _selectedIndex,
-          onTap: (index) => setState(() => _selectedIndex = index),
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          selectedItemColor: const Color(0xFFD4A017),
-          unselectedItemColor: const Color(0xFF555555),
-          selectedFontSize: 10,
-          unselectedFontSize: 10,
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
+        child: ClipRRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: BottomNavigationBar(
+              currentIndex: _selectedIndex,
+              onTap: (index) => setState(() => _selectedIndex = index),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              type: BottomNavigationBarType.fixed,
+              selectedItemColor: const Color(0xFFD4A017),
+              unselectedItemColor: const Color(0xFF555555),
+              selectedFontSize: 10,
+              unselectedFontSize: 10,
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.home_outlined),
+                  activeIcon: Icon(Icons.home),
+                  label: 'Home',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.groups_outlined),
+                  activeIcon: Icon(Icons.groups),
+                  label: 'Clubs',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  activeIcon: Icon(Icons.calendar_month),
+                  label: 'Events',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.campaign_outlined),
+                  activeIcon: Icon(Icons.campaign),
+                  label: 'Notices',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.person_outline),
+                  activeIcon: Icon(Icons.person),
+                  label: 'Profile',
+                ),
+              ],
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.groups_outlined),
-              activeIcon: Icon(Icons.groups),
-              label: 'Clubs',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.calendar_month_outlined),
-              activeIcon: Icon(Icons.calendar_month),
-              label: 'Events',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.campaign_outlined),
-              activeIcon: Icon(Icons.campaign),
-              label: 'Notices',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Profile',
-            ),
-          ],
+          ),
         ),
       ),
-      body: _buildBody(),
+      body: NeonBackground(child: _buildBody()),
     );
   }
 
@@ -669,64 +678,60 @@ class _HomeScreenState extends State<HomeScreen> {
               await _refreshHome();
             }
           },
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: club.cardGradient),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white.withOpacity(0.07)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
+          child: GlassCard(
+            padding: const EdgeInsets.all(14),
+            borderRadius: 18,
+            backgroundGradient: club.cardGradient,
+            imageAssetPath: club.imageAssetPath,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isExecutive
+                            ? const Color(0xFFD4A017).withOpacity(0.2)
+                            : Colors.white.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        club.role,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
                           color: isExecutive
-                              ? const Color(0xFFD4A017).withOpacity(0.2)
-                              : Colors.white.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          club.role,
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: isExecutive
-                                ? const Color(0xFFD4A017)
-                                : Colors.white.withOpacity(0.7),
-                          ),
+                              ? const Color(0xFFD4A017)
+                              : Colors.white.withOpacity(0.7),
                         ),
                       ),
-                      Text(club.emoji, style: const TextStyle(fontSize: 26)),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    club.name,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
                     ),
+                    Text(club.emoji, style: const TextStyle(fontSize: 26)),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  club.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${club.memberCount} members',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.white.withOpacity(0.45),
-                    ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${club.memberCount} members',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.white.withOpacity(0.45),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );

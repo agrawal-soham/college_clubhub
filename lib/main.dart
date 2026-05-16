@@ -9,6 +9,7 @@ import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/membership_service.dart';
+import 'utils/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,10 +30,7 @@ class ClubHubApp extends StatelessWidget {
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          scaffoldBackgroundColor: const Color(0xFF0D0D0D),
-          fontFamily: 'sans-serif',
-        ),
+        theme: AppTheme.darkTheme,
         home: const AuthGate(),
       ),
     );

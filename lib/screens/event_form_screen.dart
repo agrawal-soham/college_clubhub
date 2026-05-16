@@ -183,7 +183,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
       builder: (context) {
         return AlertDialog(
           backgroundColor: const Color(0xFF1A1A1A),
-          title: const Text('Delete Event', style: TextStyle(color: Colors.white)),
+          title: const Text(
+            'Delete Event',
+            style: TextStyle(color: Colors.white),
+          ),
           content: Text(
             'Are you sure? This cannot be undone.',
             style: TextStyle(color: Colors.white.withOpacity(0.75)),
@@ -405,7 +408,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
                           color: color,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: isSelected ? Colors.white : Colors.transparent,
+                            color: isSelected
+                                ? Colors.white
+                                : Colors.transparent,
                             width: 2,
                           ),
                         ),
@@ -439,7 +444,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
                               color: Colors.black,
                             ),
                           )
-                        : Text(widget.isEditMode ? 'SAVE CHANGES' : 'CREATE EVENT'),
+                        : Text(
+                            widget.isEditMode ? 'SAVE CHANGES' : 'CREATE EVENT',
+                          ),
                   ),
                 ),
               ],

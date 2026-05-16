@@ -40,10 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (!email.endsWith('@iiitm.ac.in')) {
-      _showSnackBar(
-        'Please use your @iiitm.ac.in email.',
-        isError: true,
-      );
+      _showSnackBar('Please use your @iiitm.ac.in email.', isError: true);
       return;
     }
 
@@ -72,10 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isGoogleLoading = false);
     if (!result.isSuccess) {
-      _showSnackBar(
-        result.error ?? 'Google sign-in failed.',
-        isError: true,
-      );
+      _showSnackBar(result.error ?? 'Google sign-in failed.', isError: true);
     }
   }
 
@@ -137,9 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       obscureText: _obscurePassword,
                       suffix: GestureDetector(
                         onTap: () {
-                          setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          );
+                          setState(() => _obscurePassword = !_obscurePassword);
                         },
                         child: Icon(
                           _obscurePassword

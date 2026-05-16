@@ -24,10 +24,7 @@ class AuthService {
   Future<AuthResult> signUp(String email, String password, String name) async {
     try {
       UserCredential result = await _auth
-          .createUserWithEmailAndPassword(
-            email: email,
-            password: password,
-          )
+          .createUserWithEmailAndPassword(email: email, password: password)
           .timeout(_authTimeout);
       User? user = result.user;
 
@@ -74,9 +71,7 @@ class AuthService {
 
       if (!_isAllowedDomain(googleUser.email)) {
         await _googleSignIn.signOut();
-        return const AuthResult(
-          error: 'Please use your @iiitm.ac.in email.',
-        );
+        return const AuthResult(error: 'Please use your @iiitm.ac.in email.');
       }
 
       final googleAuth = await googleUser.authentication;
@@ -114,10 +109,7 @@ class AuthService {
   Future<AuthResult> signIn(String email, String password) async {
     try {
       UserCredential result = await _auth
-          .signInWithEmailAndPassword(
-            email: email,
-            password: password,
-          )
+          .signInWithEmailAndPassword(email: email, password: password)
           .timeout(_authTimeout);
       return AuthResult(user: result.user);
     } on FirebaseAuthException catch (e) {

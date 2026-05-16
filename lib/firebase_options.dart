@@ -49,7 +49,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '53564857095',
     projectId: 'clubhub-b0a8c',
     storageBucket: 'clubhub-b0a8c.firebasestorage.app',
-    iosClientId: '53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com',
+    iosClientId:
+        '53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com',
     iosBundleId: 'com.example.collegeClubhub',
   );
 
@@ -59,7 +60,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '53564857095',
     projectId: 'clubhub-b0a8c',
     storageBucket: 'clubhub-b0a8c.firebasestorage.app',
-    iosClientId: '53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com',
+    iosClientId:
+        '53564857095-eth3a1j4ovb9mdijalbee9bt8ukn1ifq.apps.googleusercontent.com',
     iosBundleId: 'com.example.collegeClubhub',
   );
 
@@ -80,5 +82,4 @@ class DefaultFirebaseOptions {
     storageBucket: 'clubhub-b0a8c.firebasestorage.app',
     measurementId: 'G-6X9SCBWX78',
   );
-
 }

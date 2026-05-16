@@ -108,14 +108,16 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       final day = _feedLastVisibleDay;
       if (day == null) {
         setState(() {
-          _errorText = 'Pick the last day this announcement should appear, or choose Keep showing.';
+          _errorText =
+              'Pick the last day this announcement should appear, or choose Keep showing.';
         });
         return;
       }
       final end = _endOfLocalCalendarDay(day);
       if (!end.isAfter(DateTime.now())) {
         setState(() {
-          _errorText = 'Choose today or a future date for the last visible day.';
+          _errorText =
+              'Choose today or a future date for the last visible day.';
         });
         return;
       }
@@ -134,8 +136,9 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       message: _messageController.text.trim(),
       link: _linkController.text.trim(),
       scanner: _scannerController.text.trim(),
-      visibility:
-          _visibility == AnnouncementVisibility.allUsers ? 'all' : 'club_members',
+      visibility: _visibility == AnnouncementVisibility.allUsers
+          ? 'all'
+          : 'club_members',
       tag: _tagController.text.trim(),
       tagColorValue: _selectedColor.value,
       visibleUntil: visibleUntil,
@@ -403,8 +406,10 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                 _buildLabel('VISIBLE TO'),
                 const SizedBox(height: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1F1F1F),
                     borderRadius: BorderRadius.circular(14),
@@ -434,9 +439,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                         ),
                         DropdownMenuItem<AnnouncementVisibility>(
                           value: AnnouncementVisibility.clubMembersOnly,
-                          child: Text(
-                            'Club only (members & executives)',
-                          ),
+                          child: Text('Club only (members & executives)'),
                         ),
                       ],
                       onChanged: _isSaving
@@ -456,8 +459,10 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                 _buildLabel('SHOW IN HOME FEED UNTIL'),
                 const SizedBox(height: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF1F1F1F),
                     borderRadius: BorderRadius.circular(14),
@@ -495,8 +500,11 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                                   _feedLastVisibleDay = null;
                                 } else {
                                   final n = DateTime.now();
-                                  _feedLastVisibleDay ??=
-                                      DateTime(n.year, n.month, n.day);
+                                  _feedLastVisibleDay ??= DateTime(
+                                    n.year,
+                                    n.month,
+                                    n.day,
+                                  );
                                 }
                               });
                             },

@@ -6,12 +6,8 @@ class ClubListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Clubs"),
-      ),
-      body: const Center(
-        child: Text("Club List Screen"),
-      ),
+      appBar: AppBar(title: const Text("Clubs")),
+      body: const Center(child: Text("Club List Screen")),
     );
   }
 }
