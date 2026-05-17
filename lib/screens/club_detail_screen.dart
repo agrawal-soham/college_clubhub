@@ -385,15 +385,45 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
         : hasPending
         ? 'Request Pending'
         : 'Not Joined';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(colors: club.bannerGradient),
-      ),
-      child: Column(
-        children: [
-          Text(club.emoji, style: const TextStyle(fontSize: 46)),
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: club.bannerGradient),
+            ),
+          ),
+        ),
+        if (club.imageAssetPath != null)
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.35,
+              child: Image.asset(club.imageAssetPath!, fit: BoxFit.cover),
+            ),
+          ),
+        if (club.imageAssetPath != null)
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    Colors.black.withOpacity(0.9),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.4, 1.0],
+                ),
+              ),
+            ),
+          ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            children: [
+              Text(club.emoji, style: const TextStyle(fontSize: 46)),
           const SizedBox(height: 8),
           Text(
             club.name,
@@ -527,8 +557,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           ),
         ],
       ),
-    );
-  }
+    ),
+  ],
+);
+}
 
   Widget _buildHeroStat(String label, String value) {
     return Expanded(
