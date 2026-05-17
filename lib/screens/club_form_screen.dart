@@ -258,12 +258,7 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                 _buildTextField(
                   controller: _emojiController,
                   hintText: 'Use one emoji',
-                  validator: (value) {
-                    if ((value ?? '').trim().isEmpty) {
-                      return 'Enter a club emoji.';
-                    }
-                    return null;
-                  },
+                  validator: (value) => null,
                 ),
                 const SizedBox(height: 18),
                 _buildLabel('CATEGORY'),

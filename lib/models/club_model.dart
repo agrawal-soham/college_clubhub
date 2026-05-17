@@ -71,12 +71,31 @@ class Club {
         data['bannerGradient'] ?? data['bannerColors'] ?? data['bannerColor'],
         fallback: cardGradient,
       ),
-      imageAssetPath:
-          (id.toLowerCase() == 'aasf' ||
-              data['name']?.toString().toLowerCase() == 'aasf')
-          ? 'assets/aasf.png'
-          : data['imageAssetPath']?.toString(),
+      imageAssetPath: _resolveImageAssetPath(
+        id, 
+        data['name']?.toString() ?? '', 
+        data['imageAssetPath']?.toString()
+      ),
     );
+  }
+
+  static String? _resolveImageAssetPath(String id, String name, String? firestorePath) {
+    if (firestorePath != null && firestorePath.isNotEmpty) return firestorePath;
+    
+    final lowerId = id.toLowerCase();
+    final lowerName = name.toLowerCase();
+
+    if (lowerId == 'aasf' || lowerName == 'aasf') return 'assets/aasf.png';
+    if (lowerId == 'ecell' || lowerName == 'e-cell' || lowerName == 'ecell') return 'assets/ecell.png';
+    if (lowerId == 'ieee' || lowerName == 'ieee') return 'assets/ieee.png';
+    if (lowerId.contains('beathoppers') || lowerName.contains('beathoppers')) return 'assets/beathoppers.png';
+    if (lowerId.contains('manchtantra') || lowerName.contains('manchtantra')) return 'assets/manchtantra.png';
+    if (lowerId.contains('rotaract') || lowerName.contains('rotaract')) return 'assets/rotaract.png';
+    if (lowerId == 'sgm' || lowerName == 'sgm' || lowerName.contains('sgm')) return 'assets/sgm.png';
+    if (lowerId == 'tes' || lowerName == 'tes' || lowerName.contains('tes')) return 'assets/tes.png';
+    if (lowerId.contains('uthaan') || lowerName.contains('uthaan')) return 'assets/uthaan.png';
+
+    return null;
   }
 
   Club copyWith({String? role}) {
