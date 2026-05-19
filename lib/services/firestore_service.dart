@@ -1272,4 +1272,8 @@ class FirestoreService {
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }
+
+  Future<List<Event>> getAllEvents() async {
+    return _fetchEvents();
+  }
 }

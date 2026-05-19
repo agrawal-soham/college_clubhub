@@ -19,6 +19,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
+import 'events_screen.dart';
 import 'profile_screen.dart';
 
 enum _NoticeFilter { all, myClubs, membersOnly, expiringSoon }
@@ -229,6 +230,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildBody() {
     if (_selectedIndex == 1) {
       return const ClubScreen();
+    }
+
+    if (_selectedIndex == 2) {
+      return const EventsScreen();
     }
 
     if (_selectedIndex == 3) {

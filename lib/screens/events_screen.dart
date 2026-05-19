@@ -1,0 +1,536 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:table_calendar/table_calendar.dart';
+
+import '../models/event_model.dart';
+import '../models/club_model.dart';
+import '../providers/user_membership_provider.dart';
+import '../services/firestore_service.dart';
+import '../utils/app_formatters.dart';
+import 'event_form_screen.dart';
+import 'event_detail_screen.dart';
+import '../widgets/glass_card.dart';
+
+class EventsScreen extends StatefulWidget {
+  const EventsScreen({super.key});
+
+  @override
+  State<EventsScreen> createState() => _EventsScreenState();
+}
+
+class _EventsScreenState extends State<EventsScreen> {
+  final FirestoreService _firestoreService = FirestoreService();
+  
+  bool _isCalendarView = false;
+  String _selectedCategory = 'All';
+  DateTime _focusedDay = DateTime.now();
+  DateTime? _selectedDay = DateTime.now();
+  
+  late Future<List<Event>> _eventsFuture;
+  late Future<List<Club>> _userClubsFuture;
+  
+  final List<String> _categories = [
+    'All',
+    'Technical',
+    'Cultural',
+    'Student Welfare',
+    'Others'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  void _loadData() {
+    _eventsFuture = _firestoreService.getAllEvents();
+    final memberships = context.read<UserMembershipProvider>();
+    _userClubsFuture = _firestoreService.getUserClubs(memberships.userId);
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _loadData();
+    });
+  }
+
+  Future<void> _openEventForm(BuildContext context) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final clubs = await _userClubsFuture;
+    final execClubs = clubs.where((c) => c.role.toLowerCase() == 'executive').toList();
+    
+    if (execClubs.isEmpty) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You must be an executive of a club to create events.'),
+          backgroundColor: Color(0xFF8B1A1A),
+        ),
+      );
+      return;
+    }
+    
+    if (!context.mounted) return;
+
+    final selectedClub = await showModalBottomSheet<Club>(
+      context: context,
+      backgroundColor: const Color(0xFF151515),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Choose Club for Event',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: execClubs.length,
+                  separatorBuilder: (context, index) =>
+                      Divider(height: 1, color: Colors.white.withOpacity(0.08)),
+                  itemBuilder: (context, index) {
+                    final club = execClubs[index];
+                    return ListTile(
+                      title: Text(
+                        club.name,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      onTap: () => Navigator.pop(context, club),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (selectedClub == null || !context.mounted) return;
+
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: EventFormScreen(
+            clubId: selectedClub.id,
+            clubName: selectedClub.name,
+            defaultEmoji: selectedClub.emoji,
+          ),
+        ),
+      ),
+    );
+
+    if (result != null) {
+      _refresh();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result == 'created' ? 'Event created.' : 'Event changed.'),
+            backgroundColor: const Color(0xFF1F1F1F),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Event>>(
+      future: _eventsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          );
+        }
+
+        var events = snapshot.data ?? <Event>[];
+        
+        if (_selectedCategory != 'All') {
+          events = events.where((e) => e.tag == _selectedCategory).toList();
+        }
+
+        final memberships = context.watch<UserMembershipProvider>();
+        final hasExecRoles = memberships.roleByClubId.values.any((r) => r.toLowerCase() == 'executive');
+
+        return SafeArea(
+          child: Column(
+            children: [
+              _buildHeader(hasExecRoles),
+              _buildToggleAndFilters(),
+              Expanded(
+                child: RefreshIndicator(
+                  color: const Color(0xFFD4A017),
+                  onRefresh: _refresh,
+                  child: _isCalendarView
+                      ? _buildCalendarView(events)
+                      : _buildListView(events),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(bool hasExecRoles) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text(
+            'Events',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          if (hasExecRoles)
+            IconButton(
+              onPressed: () => _openEventForm(context),
+              icon: const Icon(Icons.add_circle_outline, color: Color(0xFFD4A017)),
+              tooltip: 'Add Event',
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleAndFilters() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF1F1F1F),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _isCalendarView = false),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: !_isCalendarView ? const Color(0xFFD4A017) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'List View',
+                        style: TextStyle(
+                          color: !_isCalendarView ? Colors.black : Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _isCalendarView = true),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _isCalendarView ? const Color(0xFFD4A017) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Calendar View',
+                        style: TextStyle(
+                          color: _isCalendarView ? Colors.black : Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: _categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final category = _categories[index];
+              final isSelected = _selectedCategory == category;
+              return ChoiceChip(
+                label: Text(category),
+                selected: isSelected,
+                selectedColor: const Color(0xFFD4A017),
+                backgroundColor: const Color(0xFF1F1F1F),
+                labelStyle: TextStyle(
+                  color: isSelected ? Colors.black : Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+                onSelected: (selected) {
+                  if (selected) {
+                    setState(() => _selectedCategory = category);
+                  }
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  Widget _buildCalendarView(List<Event> events) {
+    final Map<DateTime, List<Event>> eventsByDay = {};
+    for (var event in events) {
+      final date = DateTime(event.date.year, event.date.month, event.date.day);
+      if (eventsByDay[date] == null) {
+        eventsByDay[date] = [];
+      }
+      eventsByDay[date]!.add(event);
+    }
+    
+    final selectedDayEvents = _selectedDay == null 
+        ? <Event>[] 
+        : (eventsByDay[DateTime(_selectedDay!.year, _selectedDay!.month, _selectedDay!.day)] ?? <Event>[]);
+
+    return Column(
+      children: [
+        TableCalendar(
+          firstDay: DateTime.utc(2020, 10, 16),
+          lastDay: DateTime.utc(2030, 3, 14),
+          focusedDay: _focusedDay,
+          selectedDayPredicate: (day) {
+            return isSameDay(_selectedDay, day);
+          },
+          onDaySelected: (selectedDay, focusedDay) {
+            setState(() {
+              _selectedDay = selectedDay;
+              _focusedDay = focusedDay;
+            });
+          },
+          eventLoader: (day) {
+            return eventsByDay[DateTime(day.year, day.month, day.day)] ?? [];
+          },
+          calendarStyle: CalendarStyle(
+            markerDecoration: const BoxDecoration(
+              color: Color(0xFFD4A017),
+              shape: BoxShape.circle,
+            ),
+            selectedDecoration: const BoxDecoration(
+              color: Color(0xFFD4A017),
+              shape: BoxShape.circle,
+            ),
+            selectedTextStyle: const TextStyle(color: Colors.black),
+            todayDecoration: BoxDecoration(
+              color: const Color(0xFFD4A017).withOpacity(0.3),
+              shape: BoxShape.circle,
+            ),
+            defaultTextStyle: const TextStyle(color: Colors.white),
+            weekendTextStyle: const TextStyle(color: Colors.white),
+            outsideTextStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+          ),
+          headerStyle: const HeaderStyle(
+            formatButtonVisible: false,
+            titleCentered: true,
+            titleTextStyle: TextStyle(color: Colors.white, fontSize: 16),
+            leftChevronIcon: Icon(Icons.chevron_left, color: Colors.white),
+            rightChevronIcon: Icon(Icons.chevron_right, color: Colors.white),
+          ),
+          daysOfWeekStyle: const DaysOfWeekStyle(
+            weekdayStyle: TextStyle(color: Colors.white),
+            weekendStyle: TextStyle(color: Colors.white),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: selectedDayEvents.isEmpty
+              ? _buildEmptyState('No events on this day.')
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  itemCount: selectedDayEvents.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) => _buildEventCard(selectedDayEvents[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildListView(List<Event> events) {
+    if (events.isEmpty) {
+      return _buildEmptyState('No events found for this filter.');
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      itemCount: events.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) => _buildEventCard(events[index]),
+    );
+  }
+
+  Widget _buildEventCard(Event event) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+              value: context.read<UserMembershipProvider>(),
+              child: EventDetailScreen(event: event),
+            ),
+          ),
+        );
+      },
+      child: GlassCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: event.accentColor.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: event.accentColor.withOpacity(0.5)),
+                  ),
+                  child: Center(
+                    child: Text(event.emoji, style: const TextStyle(fontSize: 22)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.title,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Text(
+                            event.clubName,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withOpacity(0.7),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4A017).withOpacity(0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              event.tag,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                color: Color(0xFFD4A017),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.calendar_today, size: 14, color: Colors.white.withOpacity(0.5)),
+                const SizedBox(width: 6),
+                Text(
+                  formatShortDate(event.date),
+                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
+                ),
+                const SizedBox(width: 16),
+                Icon(Icons.access_time, size: 14, color: Colors.white.withOpacity(0.5)),
+                const SizedBox(width: 6),
+                Text(
+                  formatTime(event.date),
+                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.location_on_outlined, size: 14, color: Colors.white.withOpacity(0.5)),
+                const SizedBox(width: 6),
+                Text(
+                  event.venue,
+                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(String message) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.event_busy_outlined, size: 48, color: Color(0xFFD4A017)),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: TextStyle(
+              fontSize: 14,
+              color: Colors.white.withOpacity(0.7),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
