@@ -3,7 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
+import 'providers/theme_provider.dart';
 import 'providers/user_membership_provider.dart';
+import 'models/user_model.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
@@ -14,11 +16,15 @@ import 'utils/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const ClubHubApp());
+  final themeController = ThemeController();
+  await themeController.load();
+  runApp(ClubHubApp(themeController: themeController));
 }
 
 class ClubHubApp extends StatelessWidget {
-  const ClubHubApp({super.key});
+  const ClubHubApp({super.key, required this.themeController});
+
+  final ThemeController themeController;
 
   @override
   Widget build(BuildContext context) {
@@ -27,11 +33,16 @@ class ClubHubApp extends StatelessWidget {
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<FirestoreService>(create: (_) => FirestoreService()),
         Provider<MembershipService>(create: (_) => MembershipService()),
+        ChangeNotifierProvider<ThemeController>.value(value: themeController),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        home: const AuthGate(),
+      child: Consumer<ThemeController>(
+        builder: (context, theme, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightThemeForGender(theme.gender),
+          darkTheme: AppTheme.darkTheme,
+          themeMode: theme.themeMode,
+          home: const AuthGate(),
+        ),
       ),
     );
   }
@@ -58,13 +69,35 @@ class AuthGate extends StatelessWidget {
 
         if (snapshot.hasData) {
           final user = snapshot.data!;
-          return ChangeNotifierProvider<UserMembershipProvider>(
-            create: (context) => UserMembershipProvider(
-              userId: user.uid,
-              membershipService: context.read<MembershipService>(),
-              firestoreService: context.read<FirestoreService>(),
-            )..refresh(),
-            child: const HomeScreen(),
+          return FutureBuilder<UserModel?>(
+            future: context.read<FirestoreService>().getUser(user.uid),
+            builder: (context, profileSnapshot) {
+              final profile = profileSnapshot.data;
+              if (profileSnapshot.hasData || profileSnapshot.connectionState == ConnectionState.done) {
+                context.read<ThemeController>().setGender(
+                  profile?.gender ?? 'female',
+                  persist: false,
+                );
+              }
+
+              if (profileSnapshot.connectionState == ConnectionState.waiting) {
+                return const Scaffold(
+                  backgroundColor: Color(0xFF0D0D0D),
+                  body: Center(
+                    child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+                  ),
+                );
+              }
+
+              return ChangeNotifierProvider<UserMembershipProvider>(
+                create: (context) => UserMembershipProvider(
+                  userId: user.uid,
+                  membershipService: context.read<MembershipService>(),
+                  firestoreService: context.read<FirestoreService>(),
+                )..refresh(),
+                child: const HomeScreen(),
+              );
+            },
           );
         }
 

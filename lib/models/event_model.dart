@@ -28,6 +28,23 @@ class Event {
     required this.accentColor,
   });
 
+  Event copyWith({
+    String? tag,
+  }) {
+    return Event(
+      id: id,
+      title: title,
+      emoji: emoji,
+      clubId: clubId,
+      clubName: clubName,
+      date: date,
+      venue: venue,
+      description: description,
+      tag: tag ?? this.tag,
+      accentColor: accentColor,
+    );
+  }
+
   factory Event.fromFirestore(Map<String, dynamic> data, String id) {
     return Event(
       id: id,

@@ -28,6 +28,11 @@ class FirestoreService {
     'all',
     'club_members',
   };
+  static const String _eventTagAll = 'All';
+  static const String _eventTagTechnical = 'Technical';
+  static const String _eventTagCultural = 'Cultural';
+  static const String _eventTagStudentWelfare = 'Student Welfare';
+  static const String _eventTagOthers = 'Others';
 
   Future<UserModel?> getUser(String uid) async {
     final doc = await _db.collection('users').doc(uid).get();
@@ -73,7 +78,11 @@ class FirestoreService {
       fieldName: 'clubName',
     );
     final venue = _requireTrimmedValue(request.venue, fieldName: 'venue');
-    final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+    final fallbackTag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+    final tag = await _resolveClubEventTag(
+      clubId: clubId,
+      fallbackTag: fallbackTag,
+    );
     final description = request.description.trim();
 
     _validateMaxLength(title, fieldName: 'title', maxLength: _maxTitleLength);
@@ -125,7 +134,11 @@ class FirestoreService {
       fieldName: 'clubName',
     );
     final venue = _requireTrimmedValue(request.venue, fieldName: 'venue');
-    final tag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+    final fallbackTag = _requireTrimmedValue(request.tag, fieldName: 'tag');
+    final tag = await _resolveClubEventTag(
+      clubId: clubId,
+      fallbackTag: fallbackTag,
+    );
     final description = request.description.trim();
 
     _validateMaxLength(title, fieldName: 'title', maxLength: _maxTitleLength);
@@ -972,6 +985,7 @@ class FirestoreService {
       getClubMembers(baseClub.id),
       getUpcomingEvents(clubId: baseClub.id, limit: 20),
       getPastEvents(clubId: baseClub.id, limit: 20),
+      getClubAnnouncements(baseClub.id),
     ]);
 
     return ClubDetailData(
@@ -979,7 +993,30 @@ class FirestoreService {
       members: results[1] as List<ClubMember>,
       upcomingEvents: results[2] as List<Event>,
       pastEvents: results[3] as List<Event>,
+      notices: results[4] as List<Announcement>,
     );
+  }
+
+  Future<List<Announcement>> getClubAnnouncements(
+    String clubId, {
+    int? limit,
+  }) async {
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
+    final snapshot = await _db
+        .collection('announcements')
+        .where('clubId', isEqualTo: normalizedClubId)
+        .get();
+
+    final announcements = snapshot.docs
+        .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    final cap = limit ?? 0;
+    if (cap > 0 && announcements.length > cap) {
+      return announcements.take(cap).toList();
+    }
+    return announcements;
   }
 
   Future<List<Event>> _fetchEvents({String? clubId}) async {
@@ -993,8 +1030,9 @@ class FirestoreService {
         .map((doc) => Event.fromFirestore(doc.data(), doc.id))
         .where((event) => event.title.trim().isNotEmpty)
         .toList();
-    events.sort((a, b) => a.date.compareTo(b.date));
-    return events;
+    final normalizedEvents = await _normalizeEventTagsByClubCategory(events);
+    normalizedEvents.sort((a, b) => a.date.compareTo(b.date));
+    return normalizedEvents;
   }
 
   List<List<String>> _chunk(List<String> values, int size) {
@@ -1275,5 +1313,61 @@ class FirestoreService {
 
   Future<List<Event>> getAllEvents() async {
     return _fetchEvents();
+  }
+
+  Future<List<Event>> _normalizeEventTagsByClubCategory(List<Event> events) async {
+    if (events.isEmpty) {
+      return events;
+    }
+
+    final clubSnapshot = await _db.collection('clubs').get();
+    final categoryByClubId = <String, String>{};
+    for (final doc in clubSnapshot.docs) {
+      final category = doc.data()['category']?.toString() ?? '';
+      categoryByClubId[doc.id] = _normalizeEventTag(category);
+    }
+
+    return events.map((event) {
+      final categoryTag = categoryByClubId[event.clubId];
+      if (categoryTag == null || categoryTag.isEmpty) {
+        return event.copyWith(tag: _normalizeEventTag(event.tag));
+      }
+      return event.copyWith(tag: categoryTag);
+    }).toList();
+  }
+
+  Future<String> _resolveClubEventTag({
+    required String clubId,
+    required String fallbackTag,
+  }) async {
+    final clubSnapshot = await _db.collection('clubs').doc(clubId).get();
+    if (!clubSnapshot.exists) {
+      return _normalizeEventTag(fallbackTag);
+    }
+    final category = clubSnapshot.data()?['category']?.toString() ?? '';
+    if (category.trim().isEmpty) {
+      return _normalizeEventTag(fallbackTag);
+    }
+    return _normalizeEventTag(category);
+  }
+
+  String _normalizeEventTag(String rawTag) {
+    final normalized = rawTag.trim().toLowerCase();
+    if (normalized == 'technical') {
+      return _eventTagTechnical;
+    }
+    if (normalized == 'cultural') {
+      return _eventTagCultural;
+    }
+    if (normalized == 'student welfare' || normalized == 'welfare') {
+      return _eventTagStudentWelfare;
+    }
+    if (normalized == 'other' || normalized == 'others') {
+      return _eventTagOthers;
+    }
+    if (normalized == _eventTagAll.toLowerCase()) {
+      return _eventTagOthers;
+    }
+    return _eventTagOthers;
   }
 }

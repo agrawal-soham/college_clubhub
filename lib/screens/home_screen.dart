@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../providers/theme_provider.dart';
 import '../models/announcement_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
@@ -12,6 +13,7 @@ import '../models/user_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import '../utils/app_formatters.dart';
+import '../utils/theme.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_background.dart';
@@ -170,13 +172,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
       backgroundColor: Colors.transparent,
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF111111).withOpacity(0.8),
+          color: isLight ? t.surface : const Color(0xFF111111).withOpacity(0.8),
           border: Border(
-            top: BorderSide(color: Colors.white.withOpacity(0.07), width: 1),
+            top: BorderSide(
+              color: isLight ? t.border : Colors.white.withOpacity(0.07),
+              width: 1,
+            ),
           ),
         ),
         child: ClipRRect(
@@ -188,8 +195,8 @@ class _HomeScreenState extends State<HomeScreen> {
               backgroundColor: Colors.transparent,
               elevation: 0,
               type: BottomNavigationBarType.fixed,
-              selectedItemColor: const Color(0xFFD4A017),
-              unselectedItemColor: const Color(0xFF555555),
+              selectedItemColor: isLight ? t.accent : const Color(0xFFD4A017),
+              unselectedItemColor: isLight ? t.secondaryText : const Color(0xFF555555),
               selectedFontSize: 10,
               unselectedFontSize: 10,
               items: const [
@@ -554,7 +561,10 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, snapshot) {
         final displayName = _resolveDisplayName(snapshot.data);
         final avatarText = _resolveAvatarText(snapshot.data);
+        final t = context.appTokens;
+        final isLight = context.isLightMode;
 
+        final themeController = context.watch<ThemeController>();
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -565,42 +575,65 @@ class _HomeScreenState extends State<HomeScreen> {
                   'Welcome back',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.white.withOpacity(0.5),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.5),
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'Hi, $displayName',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFFD4A017),
+                    color: isLight ? t.primaryText : const Color(0xFFD4A017),
                   ),
                 ),
               ],
             ),
-            Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [Color(0xFFD4A017), Color(0xFF8B1A1A)],
+            Row(
+              children: [
+                IconButton(
+                  onPressed: () {
+                    themeController.setDarkMode(!themeController.isDarkMode);
+                  },
+                  tooltip: themeController.isDarkMode
+                      ? 'Switch to light theme'
+                      : 'Switch to dark theme',
+                  icon: Icon(
+                    themeController.isDarkMode
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    color: isLight ? t.accent : const Color(0xFFD4A017),
+                  ),
                 ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: CircleAvatar(
-                  backgroundColor: const Color(0xFF1F1F1F),
-                  child: Text(
-                    avatarText,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isLight ? t.accent : const Color(0xFFD4A017),
+                      width: 2,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: CircleAvatar(
+                      backgroundColor: isLight
+                          ? t.inputBackground
+                          : const Color(0xFF1F1F1F),
+                      child: Text(
+                        avatarText,
+                        style: TextStyle(
+                          color: isLight ? t.primaryText : Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
           ],
         );
@@ -613,15 +646,17 @@ class _HomeScreenState extends State<HomeScreen> {
     String actionLabel,
     VoidCallback? onTap,
   ) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
-            color: Colors.white,
+            color: isLight ? t.primaryText : Colors.white,
           ),
         ),
         if (actionLabel.isNotEmpty && onTap != null)
@@ -629,9 +664,9 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: onTap,
             child: Text(
               actionLabel,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: Color(0xFFD4A017),
+                color: isLight ? t.accent : const Color(0xFFD4A017),
                 letterSpacing: 1,
               ),
             ),
@@ -897,6 +932,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool hasMemberships,
     required bool isFiltered,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     if (announcements.isEmpty) {
       return _buildEmptyState(
         icon: Icons.campaign_outlined,
@@ -933,9 +970,11 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1F1F1F),
+                  color: isLight ? t.surface : const Color(0xFF1F1F1F),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.white.withOpacity(0.06)),
+                  border: Border.all(
+                    color: isLight ? t.border : Colors.white.withOpacity(0.06),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -954,10 +993,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               Expanded(
                                 child: Text(
                                   announcement.clubName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                    color: isLight ? t.primaryText : Colors.white,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -973,7 +1012,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               announcement.relativeTime,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: Colors.white.withOpacity(0.35),
+                                color: isLight
+                                    ? t.secondaryText
+                                    : Colors.white.withOpacity(0.35),
                               ),
                             ),
                             RoleGate(
@@ -982,9 +1023,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: IconButton(
                                 onPressed: () =>
                                     _openAnnouncementForm(announcement),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.edit_outlined,
-                                  color: Colors.white,
+                                  color: isLight ? t.primaryText : Colors.white,
                                   size: 18,
                                 ),
                                 visualDensity: VisualDensity.compact,
@@ -999,7 +1040,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       announcement.message,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withOpacity(0.6),
+                        color: isLight
+                            ? t.secondaryText
+                            : Colors.white.withOpacity(0.6),
                         height: 1.5,
                       ),
                       maxLines: 3,
@@ -1017,10 +1060,14 @@ class _HomeScreenState extends State<HomeScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: announcement.tagColor.withOpacity(0.15),
+                            color: isLight
+                                ? t.inputBackground
+                                : announcement.tagColor.withOpacity(0.15),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: announcement.tagColor.withOpacity(0.3),
+                              color: isLight
+                                  ? t.border
+                                  : announcement.tagColor.withOpacity(0.3),
                             ),
                           ),
                           child: Text(
@@ -1028,7 +1075,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: announcement.tagColor.withOpacity(0.9),
+                              color: isLight
+                                  ? t.primaryText
+                                  : announcement.tagColor.withOpacity(0.9),
                             ),
                           ),
                         ),
@@ -1039,12 +1088,10 @@ class _HomeScreenState extends State<HomeScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD4A017).withOpacity(0.12),
+                              color: const Color(0xFFFDF3D7),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(
-                                  0xFFD4A017,
-                                ).withOpacity(0.35),
+                                color: isLight ? t.accent : const Color(0xFFD4A017).withOpacity(0.35),
                               ),
                             ),
                             child: Row(
@@ -1053,9 +1100,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Icon(
                                   Icons.lock_outline,
                                   size: 11,
-                                  color: const Color(
-                                    0xFFD4A017,
-                                  ).withOpacity(0.95),
+                                  color: const Color(0xFF8A6910),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -1063,9 +1108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color: const Color(
-                                      0xFFD4A017,
-                                    ).withOpacity(0.95),
+                                    color: const Color(0xFF8A6910),
                                   ),
                                 ),
                               ],
@@ -1079,13 +1122,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: announcement.isExpiringSoon
-                                  ? const Color(0xFF8B1A1A).withOpacity(0.15)
-                                  : Colors.white.withOpacity(0.06),
+                                  ? const Color(0xFFFEE2E2)
+                                  : (isLight
+                                      ? t.inputBackground
+                                      : Colors.white.withOpacity(0.06)),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: announcement.isExpiringSoon
-                                    ? const Color(0xFF8B1A1A).withOpacity(0.35)
-                                    : Colors.white.withOpacity(0.08),
+                                    ? const Color(0xFFFCA5A5)
+                                    : (isLight
+                                        ? t.border
+                                        : Colors.white.withOpacity(0.08)),
                               ),
                             ),
                             child: Text(
@@ -1094,8 +1141,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: announcement.isExpiringSoon
-                                    ? const Color(0xFFFFB4B4)
-                                    : Colors.white.withOpacity(0.72),
+                                    ? const Color(0xFF991B1B)
+                                    : (isLight
+                                        ? t.secondaryText
+                                        : Colors.white.withOpacity(0.72)),
                               ),
                             ),
                           ),
@@ -1320,25 +1369,31 @@ class _HomeScreenState extends State<HomeScreen> {
     required String message,
     List<_EmptyStateAction> actions = const <_EmptyStateAction>[],
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
+        color: isLight ? t.surface : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.07)),
       ),
       child: Column(
         children: [
-          Icon(icon, color: const Color(0xFFD4A017), size: 30),
+          Icon(
+            icon,
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+            size: 30,
+          ),
           const SizedBox(height: 16),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: isLight ? t.primaryText : Colors.white,
             ),
           ),
           const SizedBox(height: 8),
@@ -1347,7 +1402,7 @@ class _HomeScreenState extends State<HomeScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
-              color: Colors.white.withOpacity(0.4),
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.4),
               height: 1.5,
             ),
           ),
@@ -1366,16 +1421,23 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildNoticeSearchField() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return TextField(
       controller: _noticeSearchController,
       onChanged: (value) {
         setState(() => _noticeSearchQuery = value);
       },
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: isLight ? t.primaryText : Colors.white),
       decoration: InputDecoration(
         hintText: 'Search by club, tag, or message',
-        hintStyle: TextStyle(color: Colors.white.withOpacity(0.35)),
-        prefixIcon: const Icon(Icons.search, color: Color(0xFFD4A017)),
+        hintStyle: TextStyle(
+          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.35),
+        ),
+        prefixIcon: Icon(
+          Icons.search,
+          color: isLight ? t.secondaryText : const Color(0xFFD4A017),
+        ),
         suffixIcon: _noticeSearchQuery.trim().isEmpty
             ? null
             : IconButton(
@@ -1383,23 +1445,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   _noticeSearchController.clear();
                   setState(() => _noticeSearchQuery = '');
                 },
-                icon: const Icon(Icons.close, color: Colors.white70),
+                icon: Icon(
+                  Icons.close,
+                  color: isLight ? t.secondaryText : Colors.white70,
+                ),
               ),
         filled: true,
-        fillColor: const Color(0xFF1A1A1A),
+        fillColor: isLight ? t.inputBackground : const Color(0xFF1A1A1A),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.06)),
+          borderSide: BorderSide(color: isLight ? t.border : Colors.white.withOpacity(0.06)),
         ),
-        focusedBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(14)),
-          borderSide: BorderSide(color: Color(0xFFD4A017)),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderSide: BorderSide(color: isLight ? t.accent : const Color(0xFFD4A017)),
         ),
       ),
     );
   }
 
   Widget _buildNoticeControls() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1443,16 +1510,16 @@ class _HomeScreenState extends State<HomeScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFF1A1A1A),
+            color: isLight ? t.surface : const Color(0xFF1A1A1A),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.06)),
+            border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.06)),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<_NoticeSort>(
               value: _selectedNoticeSort,
-              dropdownColor: const Color(0xFF1A1A1A),
-              iconEnabledColor: const Color(0xFFD4A017),
-              style: const TextStyle(color: Colors.white),
+              dropdownColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+              iconEnabledColor: isLight ? t.accent : const Color(0xFFD4A017),
+              style: TextStyle(color: isLight ? t.primaryText : Colors.white),
               items: const [
                 DropdownMenuItem(
                   value: _NoticeSort.newest,
@@ -1485,26 +1552,28 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilterChip(
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => onTap(),
-        backgroundColor: const Color(0xFF1A1A1A),
-        selectedColor: const Color(0xFFD4A017).withOpacity(0.16),
-        checkmarkColor: const Color(0xFFD4A017),
+        backgroundColor: isLight ? t.inputBackground : const Color(0xFF1A1A1A),
+        selectedColor: isLight ? t.accent : const Color(0xFFD4A017).withOpacity(0.16),
+        checkmarkColor: Colors.white,
         labelStyle: TextStyle(
           color: isSelected
-              ? const Color(0xFFD4A017)
-              : Colors.white.withOpacity(0.72),
+              ? Colors.white
+              : (isLight ? t.primaryText : Colors.white.withOpacity(0.72)),
           fontWeight: FontWeight.w600,
           fontSize: 12,
         ),
         side: BorderSide(
           color: isSelected
-              ? const Color(0xFFD4A017).withOpacity(0.35)
-              : Colors.white.withOpacity(0.06),
+              ? (isLight ? t.accent : const Color(0xFFD4A017).withOpacity(0.35))
+              : (isLight ? t.border : Colors.white.withOpacity(0.06)),
         ),
       ),
     );
@@ -1566,12 +1635,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEmptyStateActionButton(_EmptyStateAction action) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     if (action.isPrimary) {
       return ElevatedButton(
         onPressed: action.onTap,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFFD4A017),
-          foregroundColor: Colors.black,
+          backgroundColor: isLight ? t.accent : const Color(0xFFD4A017),
+          foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         ),
         child: Text(action.label),
@@ -1581,8 +1652,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return OutlinedButton(
       onPressed: action.onTap,
       style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: BorderSide(color: Colors.white.withOpacity(0.12)),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
+        side: BorderSide(
+          color: isLight ? t.border : Colors.white.withOpacity(0.12),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       ),
       child: Text(action.label),

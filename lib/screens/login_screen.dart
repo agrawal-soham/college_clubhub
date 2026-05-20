@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/user_model.dart';
+import '../providers/theme_provider.dart';
+import '../services/firestore_service.dart';
 import '../services/auth_service.dart';
 import 'admin_login_screen.dart';
 import 'register_screen.dart';
@@ -19,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   bool _isGoogleLoading = false;
+  String _selectedGender = 'female';
 
   @override
   void dispose() {
@@ -53,7 +59,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = false);
     if (!result.isSuccess) {
       _showSnackBar(result.error ?? 'Login failed.', isError: true);
+      return;
     }
+    await _applyGenderSelection(result.user);
   }
 
   Future<void> _handleGoogleSignIn() async {
@@ -70,7 +78,33 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isGoogleLoading = false);
     if (!result.isSuccess) {
       _showSnackBar(result.error ?? 'Google sign-in failed.', isError: true);
+      return;
     }
+    await _applyGenderSelection(result.user);
+  }
+
+  Future<void> _applyGenderSelection(User? user) async {
+    if (user == null || !mounted) {
+      return;
+    }
+    await context.read<ThemeController>().setGender(
+      _selectedGender,
+      persist: false,
+    );
+    try {
+      final firestore = FirestoreService();
+      final existing = await firestore.getUser(user.uid);
+      await firestore.saveUser(
+        UserModel(
+          uid: user.uid,
+          name: existing?.name ?? user.displayName ?? 'Student',
+          email: existing?.email ?? user.email ?? '',
+          avatarUrl: existing?.avatarUrl ?? user.photoURL ?? '',
+          isAdmin: existing?.isAdmin ?? false,
+          gender: _selectedGender,
+        ),
+      );
+    } catch (_) {}
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -139,6 +173,33 @@ class _LoginScreenState extends State<LoginScreen> {
                               : Icons.visibility_off_outlined,
                           color: Colors.white.withOpacity(0.3),
                           size: 18,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2A2A2A),
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _selectedGender,
+                          dropdownColor: const Color(0xFF2A2A2A),
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          isExpanded: true,
+                          iconEnabledColor: Colors.white70,
+                          items: const [
+                            DropdownMenuItem(value: 'female', child: Text('Theme profile: Female')),
+                            DropdownMenuItem(value: 'male', child: Text('Theme profile: Male')),
+                          ],
+                          onChanged: (value) {
+                            if (value == null) {
+                              return;
+                            }
+                            setState(() => _selectedGender = value);
+                          },
                         ),
                       ),
                     ),

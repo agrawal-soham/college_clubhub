@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../utils/theme.dart';
 
 class GlassCard extends StatelessWidget {
   final Widget child;
@@ -21,13 +22,20 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     Widget cardContent = Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: Colors.white.withOpacity(0.15), width: 1),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.15),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: isLight
+                ? const Color(0xFF1E3A5F).withOpacity(0.08)
+                : Colors.black.withOpacity(0.2),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -50,8 +58,12 @@ class GlassCard extends StatelessWidget {
                         )
                       : LinearGradient(
                           colors: [
-                            Colors.white.withOpacity(0.08),
-                            Colors.white.withOpacity(0.03),
+                            isLight
+                                ? t.surface
+                                : Colors.white.withOpacity(0.08),
+                            isLight
+                                ? t.surface
+                                : Colors.white.withOpacity(0.03),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,

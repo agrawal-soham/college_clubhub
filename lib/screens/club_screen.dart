@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/club_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 import 'club_detail_screen.dart';
 import 'club_form_screen.dart';
 import '../widgets/glass_card.dart';
@@ -67,6 +68,8 @@ class _ClubScreenState extends State<ClubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
@@ -74,8 +77,10 @@ class _ClubScreenState extends State<ClubScreen> {
           future: _clubsFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+              return Center(
+                child: CircularProgressIndicator(
+                  color: isLight ? t.accent : const Color(0xFFD4A017),
+                ),
               );
             }
 
@@ -87,7 +92,7 @@ class _ClubScreenState extends State<ClubScreen> {
             final grouped = _groupByCategory(clubs);
 
             return RefreshIndicator(
-              color: const Color(0xFFD4A017),
+              color: isLight ? t.accent : const Color(0xFFD4A017),
               onRefresh: _refreshClubs,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(
@@ -98,12 +103,12 @@ class _ClubScreenState extends State<ClubScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                      Text(
                         'All Clubs',
                         style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: isLight ? t.primaryText : Colors.white,
                         ),
                       ),
                       Container(
@@ -112,17 +117,21 @@ class _ClubScreenState extends State<ClubScreen> {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD4A017).withOpacity(0.12),
+                          color: isLight
+                              ? const Color(0xFFFDF3D7)
+                              : const Color(0xFFD4A017).withOpacity(0.12),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFD4A017).withOpacity(0.3),
+                            color: isLight
+                                ? t.accent
+                                : const Color(0xFFD4A017).withOpacity(0.3),
                           ),
                         ),
                         child: Text(
                           '${clubs.length} Clubs',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFFD4A017),
+                            color: isLight ? const Color(0xFF8A6910) : const Color(0xFFD4A017),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -136,9 +145,11 @@ class _ClubScreenState extends State<ClubScreen> {
                       child: OutlinedButton.icon(
                         onPressed: _openClubForm,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
+                          foregroundColor: isLight ? t.primaryText : Colors.white,
                           side: BorderSide(
-                            color: const Color(0xFFD4A017).withOpacity(0.5),
+                            color: isLight
+                                ? t.border
+                                : const Color(0xFFD4A017).withOpacity(0.5),
                           ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 16,
@@ -179,6 +190,8 @@ class _ClubScreenState extends State<ClubScreen> {
   }
 
   Widget _buildCategorySection(String category, List<Club> clubs) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -196,10 +209,10 @@ class _ClubScreenState extends State<ClubScreen> {
             const SizedBox(width: 10),
             Text(
               category,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: isLight ? t.primaryText : Colors.white,
               ),
             ),
             const SizedBox(width: 8),
@@ -207,7 +220,7 @@ class _ClubScreenState extends State<ClubScreen> {
               '(${clubs.length})',
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.white.withOpacity(0.35),
+                color: isLight ? t.secondaryText : Colors.white.withOpacity(0.35),
               ),
             ),
           ],
@@ -230,6 +243,8 @@ class _ClubScreenState extends State<ClubScreen> {
   }
 
   Widget _buildClubCard(Club club) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return GestureDetector(
       onTap: () async {
         final memberships = context.read<UserMembershipProvider>();
@@ -277,14 +292,15 @@ class _ClubScreenState extends State<ClubScreen> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.08),
+                    color: isLight ? t.inputBackground : Colors.white.withOpacity(0.08),
+                    border: isLight ? Border.all(color: t.border) : null,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     club.category,
                     style: TextStyle(
                       fontSize: 8,
-                      color: Colors.white.withOpacity(0.7),
+                      color: isLight ? t.primaryText : Colors.white.withOpacity(0.7),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -300,10 +316,10 @@ class _ClubScreenState extends State<ClubScreen> {
                   Text(
                     club.name,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: isLight ? t.primaryText : Colors.white,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -311,7 +327,7 @@ class _ClubScreenState extends State<ClubScreen> {
                     '${club.memberCount} members',
                     style: TextStyle(
                       fontSize: 10,
-                      color: Colors.white.withOpacity(0.45),
+                      color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
                     ),
                   ),
                 ],
@@ -324,24 +340,30 @@ class _ClubScreenState extends State<ClubScreen> {
   }
 
   Widget _buildEmptyState() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
+        color: isLight ? t.surface : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.07)),
       ),
       child: Column(
         children: [
-          const Icon(Icons.groups_outlined, size: 42, color: Color(0xFFD4A017)),
+          Icon(
+            Icons.groups_outlined,
+            size: 42,
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             'No clubs found.',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: isLight ? t.primaryText : Colors.white,
             ),
           ),
           const SizedBox(height: 8),
@@ -350,7 +372,7 @@ class _ClubScreenState extends State<ClubScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
-              color: Colors.white.withOpacity(0.5),
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
             ),
           ),
         ],

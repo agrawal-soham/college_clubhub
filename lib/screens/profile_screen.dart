@@ -1,9 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/user_model.dart';
+import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -23,6 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _email;
   String _avatarUrl = '';
   bool _isAdmin = false;
+  String _gender = 'female';
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -63,14 +67,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : fallbackEmail;
         _avatarUrl = profile?.avatarUrl ?? '';
         _isAdmin = profile?.isAdmin ?? false;
+        _gender = profile?.gender ?? 'female';
         _isLoading = false;
       });
+      if (mounted) {
+        context.read<ThemeController>().setGender(_gender, persist: false);
+      }
     } catch (_) {
       if (!mounted) return;
 
       setState(() {
         _nameController.text = fallbackName;
         _email = fallbackEmail;
+        _gender = 'female';
         _isLoading = false;
       });
     }
@@ -100,9 +109,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         email: email,
         avatarUrl: _avatarUrl,
         isAdmin: _isAdmin,
+        gender: _gender,
       );
 
       await _firestoreService.saveUser(profile);
+      await context.read<ThemeController>().setGender(_gender);
 
       if ((user.displayName ?? '').trim() != name) {
         await user.updateDisplayName(name);
@@ -150,9 +161,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+      return Center(
+        child: CircularProgressIndicator(color: isLight ? t.accent : const Color(0xFFD4A017)),
       );
     }
 
@@ -171,12 +184,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Profile',
               style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: isLight ? t.primaryText : Colors.white,
               ),
             ),
             const SizedBox(height: 8),
@@ -184,7 +197,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               'Keep your account details up to date.',
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.white.withOpacity(0.55),
+                color: isLight
+                    ? t.secondaryText
+                    : Colors.white.withOpacity(0.55),
               ),
             ),
             const SizedBox(height: 24),
@@ -192,29 +207,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1A1A),
+                color: isLight ? t.surface : const Color(0xFF1A1A1A),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.08)),
+                border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.08)),
               ),
               child: Row(
                 children: [
                   Container(
                     width: 64,
                     height: 64,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Color(0xFFD4A017), Color(0xFF8B1A1A)],
-                      ),
+                      border: Border.all(color: isLight ? t.accent : const Color(0xFFD4A017), width: 2),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(2),
                       child: CircleAvatar(
-                        backgroundColor: const Color(0xFF111111),
+                        backgroundColor: isLight ? t.inputBackground : const Color(0xFF111111),
                         child: Text(
                           avatarLetter,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: isLight ? t.primaryText : Colors.white,
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
                           ),
@@ -229,10 +242,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Text(
                           displayName.isEmpty ? 'Add your name' : displayName,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                            color: isLight ? t.primaryText : Colors.white,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -240,7 +253,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           email.isEmpty ? 'No email found' : email,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.white.withOpacity(0.55),
+                            color: isLight
+                                ? t.secondaryText
+                                : Colors.white.withOpacity(0.55),
                           ),
                         ),
                       ],
@@ -255,30 +270,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: Colors.white.withOpacity(0.45),
+                color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
                 letterSpacing: 1.2,
               ),
             ),
             const SizedBox(height: 8),
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF1F1F1F),
+                color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withOpacity(0.07)),
+                border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.07)),
               ),
               child: TextField(
                 controller: _nameController,
-                style: const TextStyle(color: Colors.white, fontSize: 14),
+                style: TextStyle(
+                  color: isLight ? t.primaryText : Colors.white,
+                  fontSize: 14,
+                ),
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   hintText: 'Enter your full name',
                   hintStyle: TextStyle(
-                    color: Colors.white.withOpacity(0.25),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.25),
                     fontSize: 14,
                   ),
                   prefixIcon: Icon(
                     Icons.person_outline,
-                    color: Colors.white.withOpacity(0.35),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.35),
                   ),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
@@ -293,11 +315,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const SizedBox(height: 18),
             Text(
+              'Theme Profile',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
+                letterSpacing: 1.2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.07)),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _gender,
+                  isExpanded: true,
+                  dropdownColor: isLight ? t.surface : const Color(0xFF1F1F1F),
+                  style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  items: const [
+                    DropdownMenuItem(value: 'female', child: Text('Female')),
+                    DropdownMenuItem(value: 'male', child: Text('Male')),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) {
+                      return;
+                    }
+                    setState(() => _gender = value);
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
               'Email',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: Colors.white.withOpacity(0.45),
+                color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
                 letterSpacing: 1.2,
               ),
             ),
@@ -306,15 +365,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               decoration: BoxDecoration(
-                color: const Color(0xFF161616),
+                color: isLight ? t.inputBackground : const Color(0xFF161616),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withOpacity(0.05)),
+                border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.05)),
               ),
               child: Text(
                 email.isEmpty ? 'No email found' : email,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.white.withOpacity(0.75),
+                  color: isLight
+                      ? t.primaryText
+                      : Colors.white.withOpacity(0.75),
                 ),
               ),
             ),
@@ -325,13 +386,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFB8860B),
-                      Color(0xFFD4A017),
-                      Color(0xFFFFD700),
-                    ],
-                  ),
+                  color: isLight ? t.accent : null,
+                  gradient: isLight
+                      ? null
+                      : const LinearGradient(
+                          colors: [
+                            Color(0xFFB8860B),
+                            Color(0xFFD4A017),
+                            Color(0xFFFFD700),
+                          ],
+                        ),
                   borderRadius: BorderRadius.circular(30),
                 ),
                 child: Center(
@@ -349,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                            color: Colors.white,
                             letterSpacing: 2,
                           ),
                         ),
@@ -363,9 +427,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1F1F1F),
+                  color: isLight ? t.signOutButton : const Color(0xFF1F1F1F),
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: Colors.white.withOpacity(0.08)),
+                  border: Border.all(color: isLight ? t.signOutButton : Colors.white.withOpacity(0.08)),
                 ),
                 child: Center(
                   child: _isSigningOut

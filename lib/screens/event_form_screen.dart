@@ -40,7 +40,6 @@ class _EventFormScreenState extends State<EventFormScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _venueController = TextEditingController();
-  final TextEditingController _tagController = TextEditingController();
   final FirestoreService _firestoreService = FirestoreService();
 
   late DateTime _selectedDateTime;
@@ -58,7 +57,6 @@ class _EventFormScreenState extends State<EventFormScreen> {
     _titleController.text = existingEvent?.title ?? '';
     _descriptionController.text = existingEvent?.description ?? '';
     _venueController.text = existingEvent?.venue ?? '';
-    _tagController.text = existingEvent?.tag ?? '';
     _selectedDateTime =
         existingEvent?.date ?? DateTime.now().add(const Duration(hours: 2));
     _selectedColor = existingEvent?.accentColor ?? _presetColors.first;
@@ -69,7 +67,6 @@ class _EventFormScreenState extends State<EventFormScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     _venueController.dispose();
-    _tagController.dispose();
     super.dispose();
   }
 
@@ -136,7 +133,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       date: _selectedDateTime,
       venue: _venueController.text.trim(),
       description: _descriptionController.text.trim(),
-      tag: _tagController.text.trim(),
+      tag: widget.existingEvent?.tag ?? 'Others',
       accentColorValue: _selectedColor.value,
     );
 
@@ -377,17 +374,23 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   },
                 ),
                 const SizedBox(height: 18),
-                _buildLabel('TAG'),
+                _buildLabel('CATEGORY'),
                 const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _tagController,
-                  hintText: 'Workshop, Meetup, Hackathon...',
-                  validator: (value) {
-                    if ((value ?? '').trim().isEmpty) {
-                      return 'Enter a tag.';
-                    }
-                    return null;
-                  },
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F1F1F),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                  ),
+                  child: Text(
+                    'This event category is set automatically from the club category.',
+                    style: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  ),
                 ),
                 const SizedBox(height: 18),
                 _buildLabel('ACCENT COLOR'),

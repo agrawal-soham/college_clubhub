@@ -21,7 +21,12 @@ class AuthService {
   Stream<User?> get userStream => _auth.authStateChanges();
 
   // Sign Up
-  Future<AuthResult> signUp(String email, String password, String name) async {
+  Future<AuthResult> signUp(
+    String email,
+    String password,
+    String name, {
+    required String gender,
+  }) async {
     try {
       UserCredential result = await _auth
           .createUserWithEmailAndPassword(email: email, password: password)
@@ -38,6 +43,9 @@ class AuthService {
               'email': email,
               'avatarUrl': '',
               'isAdmin': false,
+              'gender': gender.trim().toLowerCase() == 'male'
+                  ? 'male'
+                  : 'female',
               'joinedAt': FieldValue.serverTimestamp(),
             })
             .timeout(_writeTimeout);
@@ -93,6 +101,7 @@ class AuthService {
         fallbackEmail: googleUser.email,
         fallbackName: googleUser.displayName,
         fallbackAvatarUrl: googleUser.photoUrl,
+        fallbackGender: 'female',
       );
 
       return AuthResult(user: user);
@@ -132,6 +141,7 @@ class AuthService {
     String? fallbackEmail,
     String? fallbackName,
     String? fallbackAvatarUrl,
+    String? fallbackGender,
   }) async {
     final userRef = _db.collection('users').doc(user.uid);
     try {
@@ -146,6 +156,7 @@ class AuthService {
             'email': user.email ?? fallbackEmail ?? '',
             'avatarUrl': user.photoURL ?? fallbackAvatarUrl ?? '',
             'isAdmin': false,
+            'gender': fallbackGender ?? 'female',
             'joinedAt': FieldValue.serverTimestamp(),
           })
           .timeout(_writeTimeout);
