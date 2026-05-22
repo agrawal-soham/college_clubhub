@@ -2,13 +2,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/announcement_model.dart';
 import '../models/club_detail_model.dart';
 import '../models/club_member_model.dart';
 import '../models/club_model.dart';
 import '../models/event_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 import 'announcement_form_screen.dart';
 import 'club_settings_screen.dart';
 import 'event_form_screen.dart';
@@ -235,7 +235,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                     members: const <ClubMember>[],
                     upcomingEvents: const <Event>[],
                     pastEvents: const <Event>[],
-                    notices: const <Announcement>[],
+                    notices: const [],
                   );
               final memberships = context.watch<UserMembershipProvider>();
 
@@ -258,8 +258,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                               tabs: [
                                 Tab(text: 'About'),
                                 Tab(text: 'Members'),
-                                Tab(text: 'Events'),
-                                Tab(text: 'Notices'),
+                                Tab(text: 'Upcoming'),
+                                Tab(text: 'Past'),
                               ],
                             ),
                           ),
@@ -270,20 +270,20 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                                   _buildAboutTab(
                                     detail.club,
                                     detail.members,
+                                    detail.upcomingEvents,
                                   ),
                                 ),
                                 _buildScrollChild(
                                   _buildMembersTab(detail.members),
                                 ),
                                 _buildScrollChild(
-                                  _buildEventsTab(
+                                  _buildUpcomingTab(
                                     detail.club,
                                     detail.upcomingEvents,
-                                    detail.pastEvents,
                                   ),
                                 ),
                                 _buildScrollChild(
-                                  _buildNoticesTab(detail.notices),
+                                  _buildPastTab(detail.club, detail.pastEvents),
                                 ),
                               ],
                             ),
@@ -602,6 +602,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
   Widget _buildAboutTab(
     Club club,
     List<ClubMember> members,
+    List<Event> upcomingEvents,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -653,11 +654,23 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: members.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, index) =>
                   _buildMemberAvatarCard(members[index]),
             ),
           ),
+        const SizedBox(height: 24),
+        _buildSectionHeader(
+          'Upcoming Events',
+          '${upcomingEvents.length} events',
+        ),
+        const SizedBox(height: 12),
+        if (upcomingEvents.isEmpty)
+          _buildEmptyState('No upcoming events for this club.')
+        else
+          ...upcomingEvents
+              .take(3)
+              .map((event) => _buildUpcomingEventCard(club, event)),
       ],
     );
   }
@@ -673,53 +686,29 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildEventsTab(
-    Club club,
-    List<Event> upcomingEvents,
-    List<Event> pastEvents,
-  ) {
-    if (upcomingEvents.isEmpty && pastEvents.isEmpty) {
-      return _buildEmptyState('No events recorded for this club.');
+  Widget _buildUpcomingTab(Club club, List<Event> events) {
+    if (events.isEmpty) {
+      return _buildEmptyState('No upcoming events.');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('Events', '${upcomingEvents.length + pastEvents.length} total'),
-        const SizedBox(height: 12),
-        if (upcomingEvents.isNotEmpty) ...[
-          Text(
-            'Upcoming',
-            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
-          ),
-          const SizedBox(height: 8),
-          ...upcomingEvents.map((event) => _buildUpcomingEventCard(club, event)),
-        ],
-        if (pastEvents.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Past',
-            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.7)),
-          ),
-          const SizedBox(height: 8),
-          ...pastEvents.map((event) => _buildPastEventCard(club, event)),
-        ],
-      ],
+      children: events
+          .map((event) => _buildUpcomingEventCard(club, event))
+          .toList(),
     );
   }
 
-  Widget _buildNoticesTab(List<Announcement> notices) {
-    if (notices.isEmpty) {
-      return _buildEmptyState('No notices issued yet.');
+  Widget _buildPastTab(Club club, List<Event> events) {
+    if (events.isEmpty) {
+      return _buildEmptyState('No past events recorded.');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('Notices', '${notices.length} total'),
-        const SizedBox(height: 12),
-        ...notices.map(_buildNoticeCard),
-      ],
+      children: events
+          .map((event) => _buildPastEventCard(club, event))
+          .toList(),
     );
   }
 
@@ -1023,52 +1012,6 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               fontSize: 10,
               color: event.accentColor,
               fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNoticeCard(Announcement notice) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(notice.emoji, style: const TextStyle(fontSize: 18)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  notice.tag,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: notice.tagColor,
-                  ),
-                ),
-              ),
-              Text(
-                notice.relativeTime,
-                style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.5)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            notice.message,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.white.withOpacity(0.75),
-              height: 1.4,
             ),
           ),
         ],

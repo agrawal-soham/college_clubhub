@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/user_model.dart';
 import '../providers/theme_provider.dart';
+import '../utils/theme.dart';
 import '../services/firestore_service.dart';
 import '../services/auth_service.dart';
 import 'admin_login_screen.dart';
@@ -24,7 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   bool _isGoogleLoading = false;
-  String _selectedGender = 'female';
 
   @override
   void dispose() {
@@ -61,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _showSnackBar(result.error ?? 'Login failed.', isError: true);
       return;
     }
-    await _applyGenderSelection(result.user);
+    await _applyStoredGender(result.user);
   }
 
   Future<void> _handleGoogleSignIn() async {
@@ -80,20 +80,26 @@ class _LoginScreenState extends State<LoginScreen> {
       _showSnackBar(result.error ?? 'Google sign-in failed.', isError: true);
       return;
     }
-    await _applyGenderSelection(result.user);
+    await _applyStoredGender(result.user);
   }
 
-  Future<void> _applyGenderSelection(User? user) async {
+  Future<void> _applyStoredGender(User? user) async {
     if (user == null || !mounted) {
       return;
     }
-    await context.read<ThemeController>().setGender(
-      _selectedGender,
-      persist: false,
-    );
     try {
       final firestore = FirestoreService();
       final existing = await firestore.getUser(user.uid);
+      final existingGender = existing?.gender.trim().toLowerCase() ?? '';
+      final resolvedGender = existingGender.isEmpty
+          ? 'male'
+          : existingGender == 'female'
+              ? 'female'
+              : 'male';
+      await context.read<ThemeController>().setGender(
+        resolvedGender,
+        persist: false,
+      );
       await firestore.saveUser(
         UserModel(
           uid: user.uid,
@@ -101,10 +107,12 @@ class _LoginScreenState extends State<LoginScreen> {
           email: existing?.email ?? user.email ?? '',
           avatarUrl: existing?.avatarUrl ?? user.photoURL ?? '',
           isAdmin: existing?.isAdmin ?? false,
-          gender: _selectedGender,
+          gender: resolvedGender,
         ),
       );
-    } catch (_) {}
+    } catch (_) {
+      await context.read<ThemeController>().setGender('male', persist: false);
+    }
   }
 
   void _showSnackBar(String message, {bool isError = false}) {
@@ -120,18 +128,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A0A0A), Color(0xFF111111), Color(0xFF0D0505)],
-          ),
-        ),
+        decoration: isLight
+            ? null
+            : const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF0A0A0A), Color(0xFF111111), Color(0xFF0D0505)],
+                ),
+              ),
         child: SafeArea(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -144,7 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: TextStyle(
                   fontSize: 20,
                   fontStyle: FontStyle.italic,
-                  color: Colors.white.withOpacity(0.55),
+                  color: isLight ? t.secondaryText : Colors.white.withOpacity(0.55),
                   letterSpacing: 1,
                 ),
               ),
@@ -171,35 +183,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           _obscurePassword
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
-                          color: Colors.white.withOpacity(0.3),
+                          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.3),
                           size: 18,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2A2A2A),
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _selectedGender,
-                          dropdownColor: const Color(0xFF2A2A2A),
-                          style: const TextStyle(color: Colors.white, fontSize: 13),
-                          isExpanded: true,
-                          iconEnabledColor: Colors.white70,
-                          items: const [
-                            DropdownMenuItem(value: 'female', child: Text('Theme profile: Female')),
-                            DropdownMenuItem(value: 'male', child: Text('Theme profile: Male')),
-                          ],
-                          onChanged: (value) {
-                            if (value == null) {
-                              return;
-                            }
-                            setState(() => _selectedGender = value);
-                          },
                         ),
                       ),
                     ),
@@ -255,7 +240,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: Colors.transparent,
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.15),
+                            color: isLight ? t.border : Colors.white.withOpacity(0.15),
                           ),
                         ),
                         child: _isGoogleLoading
@@ -295,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     'Sign in with Google',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: Colors.white.withOpacity(0.6),
+                                      color: isLight ? t.secondaryText : Colors.white.withOpacity(0.6),
                                       letterSpacing: 0.5,
                                     ),
                                   ),
@@ -317,18 +302,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF161616),
+                          color: isLight ? t.surface : const Color(0xFF161616),
                           borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                            color: const Color(0xFFD4A017).withOpacity(0.2),
-                          ),
+                          border: isLight
+                              ? Border.all(color: t.accent.withOpacity(0.3))
+                              : Border.all(
+                                  color: const Color(0xFFD4A017).withOpacity(0.2),
+                                ),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
                             'ADMIN LOGIN',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFFD4A017),
+                              color: t.accent,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 2,
                             ),
@@ -347,7 +334,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     "Don't have an account? ",
                     style: TextStyle(
                       fontSize: 16,
-                      color: Colors.white.withOpacity(0.35),
+                      color: isLight ? t.secondaryText : Colors.white.withOpacity(0.35),
                     ),
                   ),
                   GestureDetector(
@@ -359,11 +346,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       );
                     },
-                    child: const Text(
+                    child: Text(
                       'Register',
                       style: TextStyle(
                         fontSize: 16,
-                        color: Color(0xFFD4A017),
+                        color: t.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -385,20 +372,23 @@ class _LoginScreenState extends State<LoginScreen> {
     bool obscureText = false,
     Widget? suffix,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF2A2A2A),
+        color: isLight ? t.subtle : const Color(0xFF2A2A2A),
         borderRadius: BorderRadius.circular(30),
+        border: isLight ? Border.all(color: t.border, width: 0.5) : null,
       ),
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
         obscureText: obscureText,
-        style: const TextStyle(color: Colors.white, fontSize: 13),
+        style: TextStyle(color: isLight ? t.primaryText : Colors.white, fontSize: 13),
         decoration: InputDecoration(
           hintText: hintText,
           hintStyle: TextStyle(
-            color: Colors.white.withOpacity(0.35),
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.35),
             fontSize: 12,
             letterSpacing: 2,
             fontWeight: FontWeight.w600,

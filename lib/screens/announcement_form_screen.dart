@@ -417,7 +417,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButtonFormField<AnnouncementVisibility>(
-                      value: _visibility,
+                      initialValue: _visibility,
                       dropdownColor: const Color(0xFF1F1F1F),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
@@ -470,7 +470,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButtonFormField<_FeedShowMode>(
-                      value: _feedShowMode,
+                      initialValue: _feedShowMode,
                       dropdownColor: const Color(0xFF1F1F1F),
                       decoration: const InputDecoration(
                         border: InputBorder.none,

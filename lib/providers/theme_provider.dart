@@ -5,7 +5,7 @@ class ThemeController extends ChangeNotifier {
   static const String _themeKey = 'theme_mode';
   static const String _genderKey = 'theme_gender';
   ThemeMode _themeMode = ThemeMode.dark;
-  String _gender = 'female';
+  String _gender = 'male';
 
   ThemeMode get themeMode => _themeMode;
   bool get isDarkMode => _themeMode == ThemeMode.dark;
@@ -23,6 +23,8 @@ class ThemeController extends ChangeNotifier {
     }
     if (savedGender == 'male' || savedGender == 'female') {
       _gender = savedGender!;
+    } else {
+      _gender = 'male';
     }
   }
 
@@ -35,7 +37,7 @@ class ThemeController extends ChangeNotifier {
 
   Future<void> setGender(String rawGender, {bool persist = true}) async {
     final normalized = rawGender.trim().toLowerCase();
-    final value = normalized == 'male' ? 'male' : 'female';
+    final value = normalized == 'female' ? 'female' : 'male';
     if (_gender == value) {
       return;
     }

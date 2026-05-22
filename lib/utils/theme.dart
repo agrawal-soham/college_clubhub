@@ -1,98 +1,58 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../providers/theme_provider.dart';
 
-class AppThemeTokens extends ThemeExtension<AppThemeTokens> {
-  const AppThemeTokens({
-    required this.pageBackground,
-    required this.surface,
-    required this.inputBackground,
-    required this.primaryText,
-    required this.secondaryText,
-    required this.accent,
-    required this.border,
-    required this.signOutButton,
-  });
-
-  final Color pageBackground;
+class AppTokens {
+  final Color background;
   final Color surface;
-  final Color inputBackground;
+  final Color subtle;
+  final Color border;
+  final Color accent;
   final Color primaryText;
   final Color secondaryText;
-  final Color accent;
-  final Color border;
+  final Color inputBackground;
   final Color signOutButton;
 
-  @override
-  ThemeExtension<AppThemeTokens> copyWith({
-    Color? pageBackground,
-    Color? surface,
-    Color? inputBackground,
-    Color? primaryText,
-    Color? secondaryText,
-    Color? accent,
-    Color? border,
-    Color? signOutButton,
-  }) {
-    return AppThemeTokens(
-      pageBackground: pageBackground ?? this.pageBackground,
-      surface: surface ?? this.surface,
-      inputBackground: inputBackground ?? this.inputBackground,
-      primaryText: primaryText ?? this.primaryText,
-      secondaryText: secondaryText ?? this.secondaryText,
-      accent: accent ?? this.accent,
-      border: border ?? this.border,
-      signOutButton: signOutButton ?? this.signOutButton,
-    );
-  }
-
-  @override
-  ThemeExtension<AppThemeTokens> lerp(
-    covariant ThemeExtension<AppThemeTokens>? other,
-    double t,
-  ) {
-    if (other is! AppThemeTokens) {
-      return this;
-    }
-    return AppThemeTokens(
-      pageBackground: Color.lerp(pageBackground, other.pageBackground, t)!,
-      surface: Color.lerp(surface, other.surface, t)!,
-      inputBackground: Color.lerp(inputBackground, other.inputBackground, t)!,
-      primaryText: Color.lerp(primaryText, other.primaryText, t)!,
-      secondaryText: Color.lerp(secondaryText, other.secondaryText, t)!,
-      accent: Color.lerp(accent, other.accent, t)!,
-      border: Color.lerp(border, other.border, t)!,
-      signOutButton: Color.lerp(signOutButton, other.signOutButton, t)!,
-    );
-  }
+  const AppTokens({
+    required this.background,
+    required this.surface,
+    required this.subtle,
+    required this.border,
+    required this.accent,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.inputBackground,
+    required this.signOutButton,
+  });
 }
 
 class AppTheme {
+  // Brand Colors
   static const Color background = Color(0xFF0D0D0D);
-  static const Color cardBackground = Color(0xFF151515);
+  static const Color cardBackground = Color(0xFF151515); // Used as fallback
   static const Color accentGold = Color(0xFFD4A017);
   static const Color accentGoldDark = Color(0xFF8B1A1A);
 
-  static const AppThemeTokens maleLightTokens = AppThemeTokens(
-    pageBackground: Color(0xFFF0F4FF),
-    surface: Color(0xFFFFFFFF),
-    inputBackground: Color(0xFFE8EEF8),
-    primaryText: Color(0xFF1E3A5F),
-    secondaryText: Color(0xFF4A6785),
-    accent: Color(0xFFC9A227),
-    border: Color(0xFFD0DBF0),
-    signOutButton: Color(0xFF1E3A5F),
-  );
+  static ThemeData lightThemeForGender(String gender) {
+    final normalized = gender.toLowerCase();
+    final isMale = normalized == 'male';
+    final pageBg = isMale ? const Color(0xFFF0F4FF) : const Color(0xFFFDF2F4);
+    final primary = isMale ? const Color(0xFFC9A227) : const Color(0xFFD4A017);
 
-  static const AppThemeTokens femaleLightTokens = AppThemeTokens(
-    pageBackground: Color(0xFFFDF2F4),
-    surface: Color(0xFFFFFFFF),
-    inputBackground: Color(0xFFF9E6E9),
-    primaryText: Color(0xFF4A1828),
-    secondaryText: Color(0xFF8A4F5E),
-    accent: Color(0xFFD4A017),
-    border: Color(0xFFEFD0D6),
-    signOutButton: Color(0xFF4A1828),
-  );
+    return ThemeData(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: pageBg,
+      colorScheme: ColorScheme.light(
+        primary: primary,
+        secondary: primary,
+        surface: Colors.white,
+      ),
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(
+        ThemeData.light().textTheme,
+      ),
+    );
+  }
 
   static ThemeData get darkTheme {
     return ThemeData(
@@ -102,43 +62,58 @@ class AppTheme {
         primary: accentGold,
         secondary: accentGoldDark,
         surface: cardBackground,
-        background: background,
       ),
       textTheme: GoogleFonts.plusJakartaSansTextTheme(
         ThemeData.dark().textTheme,
       ),
-      extensions: const <ThemeExtension<dynamic>>[
-        femaleLightTokens,
-      ],
-    );
-  }
-
-  static ThemeData lightThemeForGender(String gender) {
-    final tokens = gender.toLowerCase() == 'male'
-        ? maleLightTokens
-        : femaleLightTokens;
-
-    return ThemeData(
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: tokens.pageBackground,
-      colorScheme: ColorScheme.light(
-        primary: tokens.accent,
-        secondary: accentGoldDark,
-        surface: tokens.surface,
-        background: tokens.pageBackground,
-      ),
-      textTheme: GoogleFonts.plusJakartaSansTextTheme(
-        ThemeData.light().textTheme,
-      ),
-      extensions: <ThemeExtension<dynamic>>[tokens],
     );
   }
 }
 
-extension AppThemeX on BuildContext {
-  AppThemeTokens get appTokens {
-    return Theme.of(this).extension<AppThemeTokens>() ?? AppTheme.femaleLightTokens;
-  }
-
+extension AppThemeContextX on BuildContext {
   bool get isLightMode => Theme.of(this).brightness == Brightness.light;
+
+  AppTokens get appTokens {
+    if (isLightMode) {
+      final gender = Provider.of<ThemeController>(this, listen: false).gender;
+      final isMale = gender.toLowerCase() == 'male';
+      if (isMale) {
+        return const AppTokens(
+          background: Color(0xFFF0F4FF),
+          surface: Color(0xFFFFFFFF),
+          subtle: Color(0xFFE8EEF8),
+          border: Color(0xFFD0DBF0),
+          accent: Color(0xFFC9A227),
+          primaryText: Color(0xFF1E3A5F),
+          secondaryText: Color(0xFF4A6785),
+          inputBackground: Color(0xFFE8EEF8),
+          signOutButton: Color(0xFF1E3A5F),
+        );
+      } else {
+        return const AppTokens(
+          background: Color(0xFFFDF2F4),
+          surface: Color(0xFFFFFFFF),
+          subtle: Color(0xFFF9E6E9),
+          border: Color(0xFFEFD0D6),
+          accent: Color(0xFFD4A017),
+          primaryText: Color(0xFF4A1828),
+          secondaryText: Color(0xFF8A4F5E),
+          inputBackground: Color(0xFFF9E6E9),
+          signOutButton: Color(0xFF4A1828),
+        );
+      }
+    }
+
+    return const AppTokens(
+      background: Color(0xFF0D0D0D),
+      surface: Color(0xFF1A1A1A),
+      subtle: Color(0xFF1F1F1F),
+      border: Color(0x33FFFFFF),
+      accent: AppTheme.accentGold,
+      primaryText: Colors.white,
+      secondaryText: Color(0x99FFFFFF),
+      inputBackground: Color(0xFF1F1F1F),
+      signOutButton: Color(0xFF1F1F1F),
+    );
+  }
 }

@@ -1,5 +1,5 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../utils/theme.dart';
 
 class NeonBackground extends StatelessWidget {
   final Widget child;
@@ -9,7 +9,7 @@ class NeonBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      color: context.appTokens.background,
       child: child,
     );
   }

@@ -101,7 +101,7 @@ class AuthService {
         fallbackEmail: googleUser.email,
         fallbackName: googleUser.displayName,
         fallbackAvatarUrl: googleUser.photoUrl,
-        fallbackGender: 'female',
+        fallbackGender: 'male',
       );
 
       return AuthResult(user: user);
@@ -156,7 +156,7 @@ class AuthService {
             'email': user.email ?? fallbackEmail ?? '',
             'avatarUrl': user.photoURL ?? fallbackAvatarUrl ?? '',
             'isAdmin': false,
-            'gender': fallbackGender ?? 'female',
+            'gender': fallbackGender ?? 'male',
             'joinedAt': FieldValue.serverTimestamp(),
           })
           .timeout(_writeTimeout);

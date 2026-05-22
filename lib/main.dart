@@ -75,7 +75,7 @@ class AuthGate extends StatelessWidget {
               final profile = profileSnapshot.data;
               if (profileSnapshot.hasData || profileSnapshot.connectionState == ConnectionState.done) {
                 context.read<ThemeController>().setGender(
-                  profile?.gender ?? 'female',
+                  profile?.gender ?? 'male',
                   persist: false,
                 );
               }

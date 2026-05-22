@@ -26,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _email;
   String _avatarUrl = '';
   bool _isAdmin = false;
-  String _gender = 'female';
+  String _gender = 'male';
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -67,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             : fallbackEmail;
         _avatarUrl = profile?.avatarUrl ?? '';
         _isAdmin = profile?.isAdmin ?? false;
-        _gender = profile?.gender ?? 'female';
+        _gender = profile?.gender ?? 'male';
         _isLoading = false;
       });
       if (mounted) {
@@ -79,7 +79,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         _nameController.text = fallbackName;
         _email = fallbackEmail;
-        _gender = 'female';
+        _gender = 'male';
         _isLoading = false;
       });
     }

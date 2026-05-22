@@ -12,7 +12,7 @@ class UserModel {
     required this.email,
     required this.avatarUrl,
     this.isAdmin = false,
-    this.gender = 'female',
+    this.gender = 'male',
   });
 
   factory UserModel.fromFirestore(Map<String, dynamic> data, String uid) {
@@ -22,7 +22,7 @@ class UserModel {
       email: data['email'] ?? '',
       avatarUrl: data['avatarUrl'] ?? '',
       isAdmin: data['isAdmin'] == true,
-      gender: (data['gender']?.toString().trim().toLowerCase() ?? 'female'),
+      gender: (data['gender']?.toString().trim().toLowerCase() ?? 'male'),
     );
   }
 
