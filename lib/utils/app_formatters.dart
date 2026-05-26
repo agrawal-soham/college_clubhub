@@ -131,7 +131,7 @@ String formatExpiryHint(DateTime? visibleUntil) {
   final difference = visibleUntil.difference(now);
   if (difference.inHours < 1) {
     final minutes = difference.inMinutes.clamp(1, 59);
-    return minutes == 1 ? 'Ends in 1 min' : 'Ends in $minutes min';
+    return minutes == 1 ? 'Expires in 1 min' : 'Expires in $minutes min';
   }
 
   final tomorrow = DateTime(now.year, now.month, now.day + 1);
@@ -142,17 +142,17 @@ String formatExpiryHint(DateTime? visibleUntil) {
   );
 
   if (endDay == tomorrow) {
-    return 'Ends tomorrow';
+    return 'Expires tomorrow';
   }
 
   if (difference.inHours < 24) {
     final hours = difference.inHours;
-    return hours == 1 ? 'Ends in 1 hour' : 'Ends in $hours hours';
+    return hours == 1 ? 'Expires in 1 hour' : 'Expires in $hours hours';
   }
 
   if (difference.inDays < 2) {
-    return 'Ends soon';
+    return 'Expires soon';
   }
 
-  return 'Ends ${formatShortDate(visibleUntil)}';
+  return 'Expires ${formatShortDate(visibleUntil)}';
 }

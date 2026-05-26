@@ -1199,26 +1199,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 13,
                   ),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  announcement.visibleUntil == null
-                      ? 'Home feed visibility: no end date'
-                      : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
-                    fontSize: 12,
-                  ),
-                ),
-                if (announcement.visibleUntil != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.45),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
+                // Feed expiry is shown on the notice card tag; omit here in detail dialog.
+                // const SizedBox(height: 14),
+                // Text(
+                //   announcement.visibleUntil == null
+                //       ? 'Home feed visibility: no end date'
+                //       : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
+                //   style: TextStyle(
+                //     color: Colors.white.withOpacity(0.5),
+                //     fontSize: 12,
+                //   ),
+                // ),
+                // if (announcement.visibleUntil != null) ...[
+                //   const SizedBox(height: 6),
+                //   Text(
+                //     'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
+                //     style: TextStyle(
+                //       color: Colors.white.withOpacity(0.45),
+                //       fontSize: 12,
+                //     ),
+                //   ),
+                // ],
                 if (hasLink) ...[
                   const SizedBox(height: 16),
                   _buildAnnouncementAction(
