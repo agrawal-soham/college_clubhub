@@ -8,7 +8,6 @@ import '../models/club_model.dart';
 import '../models/event_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
-import '../utils/theme.dart';
 import 'announcement_form_screen.dart';
 import 'club_settings_screen.dart';
 import 'event_form_screen.dart';

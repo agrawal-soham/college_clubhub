@@ -17,7 +17,6 @@ import '../utils/theme.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_background.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
@@ -43,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Announcement>> _announcementsFuture;
   DateTime? _announcementsLastUpdatedAt;
   String _noticeSearchQuery = '';
+  final Set<String> _expandedAnnouncementIds = {};
   _NoticeFilter _selectedNoticeFilter = _NoticeFilter.all;
   _NoticeSort _selectedNoticeSort = _NoticeSort.newest;
 
@@ -960,13 +960,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Column(
       children: announcements.map((announcement) {
+        final isExpanded = _expandedAnnouncementIds.contains(announcement.id);
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTap: () => _showAnnouncementDetails(announcement),
+              onTap: () {
+                setState(() {
+                  if (isExpanded) {
+                    _expandedAnnouncementIds.remove(announcement.id);
+                  } else {
+                    _expandedAnnouncementIds.add(announcement.id);
+                  }
+                });
+              },
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -1011,11 +1020,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               announcement.relativeTime,
                               style: TextStyle(
-                                fontSize: 10,
-                                color: isLight
-                                    ? t.secondaryText
-                                    : Colors.white.withOpacity(0.35),
-                              ),
+                                  fontSize: 10,
+                                  color: isLight
+                                      ? t.secondaryText
+                                      : Colors.white.withOpacity(0.35)),
                             ),
                             RoleGate(
                               clubId: announcement.clubId,
@@ -1031,6 +1039,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 visualDensity: VisualDensity.compact,
                               ),
                             ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              isExpanded
+                                  ? Icons.keyboard_arrow_up
+                                  : Icons.keyboard_arrow_down,
+                              color: isLight
+                                  ? t.secondaryText
+                                  : Colors.white.withOpacity(0.4),
+                              size: 16,
+                            ),
                           ],
                         ),
                       ],
@@ -1045,9 +1063,54 @@ class _HomeScreenState extends State<HomeScreen> {
                             : Colors.white.withOpacity(0.6),
                         height: 1.5,
                       ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: isExpanded ? null : 3,
+                      overflow: isExpanded ? null : TextOverflow.ellipsis,
                     ),
+                    if (isExpanded) ...[
+                      const SizedBox(height: 12),
+                      Divider(
+                        color: isLight ? t.border : Colors.white.withOpacity(0.08),
+                        height: 1,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        announcement.visibleUntil == null
+                            ? 'Home feed visibility: no end date'
+                            : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
+                        style: TextStyle(
+                          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                          fontSize: 12,
+                        ),
+                      ),
+                      if (announcement.visibleUntil != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
+                          style: TextStyle(
+                            color: isLight ? t.secondaryText.withOpacity(0.7) : Colors.white.withOpacity(0.4),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (announcement.link.trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildAnnouncementAction(
+                          label: 'Open link',
+                          value: announcement.link,
+                          icon: Icons.link_outlined,
+                          onTap: () => _openExternalLink(announcement.link),
+                        ),
+                      ],
+                      if (announcement.scanner.trim().isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _buildAnnouncementAction(
+                          label: 'Open scanner',
+                          value: announcement.scanner,
+                          icon: Icons.qr_code_scanner_outlined,
+                          onTap: () => _openExternalLink(announcement.scanner),
+                        ),
+                      ],
+                    ],
                     const SizedBox(height: 10),
                     Wrap(
                       spacing: 8,
@@ -1262,6 +1325,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
@@ -1269,13 +1334,19 @@ class _HomeScreenState extends State<HomeScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
+          color: isLight ? t.subtle : Colors.white.withOpacity(0.05),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white.withOpacity(0.08)),
+          border: Border.all(
+            color: isLight ? t.border : Colors.white.withOpacity(0.08),
+          ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: const Color(0xFFD4A017), size: 18),
+            Icon(
+              icon,
+              color: isLight ? t.accent : const Color(0xFFD4A017),
+              size: 18,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -1284,7 +1355,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     label,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.95),
+                      color: isLight ? t.primaryText : Colors.white.withOpacity(0.95),
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
@@ -1295,7 +1366,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.55),
+                      color: isLight ? t.secondaryText : Colors.white.withOpacity(0.55),
                       fontSize: 11,
                     ),
                   ),
@@ -1303,8 +1374,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Icon(
-              Icons.open_in_new_outlined,
-              color: Colors.white.withOpacity(0.5),
+              Icons.chevron_right,
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.4),
               size: 16,
             ),
           ],
