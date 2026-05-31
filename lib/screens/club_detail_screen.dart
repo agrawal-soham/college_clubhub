@@ -111,7 +111,6 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           child: EventFormScreen(
             clubId: club.id,
             clubName: club.name,
-            defaultEmoji: club.emoji,
             existingEvent: event,
           ),
         ),
@@ -142,7 +141,6 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           child: AnnouncementFormScreen(
             clubId: club.id,
             clubName: club.name,
-            defaultEmoji: club.emoji,
           ),
         ),
       ),
@@ -424,7 +422,6 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Column(
             children: [
-              Text(club.emoji, style: const TextStyle(fontSize: 46)),
           const SizedBox(height: 8),
           Text(
             club.name,

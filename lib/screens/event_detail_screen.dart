@@ -39,21 +39,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 100,
-                height: 100,
-                decoration: BoxDecoration(
-                  color: _event.accentColor.withOpacity(0.2),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: _event.accentColor.withOpacity(0.5)),
-                ),
-                child: Center(
-                  child: Text(_event.emoji, style: const TextStyle(fontSize: 48)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
+
             Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

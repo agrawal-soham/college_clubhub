@@ -141,7 +141,6 @@ class _EventsScreenState extends State<EventsScreen> {
           child: EventFormScreen(
             clubId: selectedClub.id,
             clubName: selectedClub.name,
-            defaultEmoji: selectedClub.emoji,
           ),
         ),
       ),
@@ -463,7 +462,6 @@ class _EventsScreenState extends State<EventsScreen> {
                     ),
                   ),
                   child: Center(
-                    child: Text(event.emoji, style: const TextStyle(fontSize: 22)),
                   ),
                 ),
                 const SizedBox(width: 12),

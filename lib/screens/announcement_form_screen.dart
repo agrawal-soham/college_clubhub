@@ -15,13 +15,13 @@ class AnnouncementFormScreen extends StatefulWidget {
     super.key,
     required this.clubId,
     required this.clubName,
-    required this.defaultEmoji,
+
     this.existingAnnouncement,
   });
 
   final String clubId;
   final String clubName;
-  final String defaultEmoji;
+
   final Announcement? existingAnnouncement;
 
   bool get isEditMode => existingAnnouncement != null;
@@ -132,7 +132,6 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     final request = CreateAnnouncementRequest(
       clubId: widget.clubId,
       clubName: widget.clubName,
-      emoji: (widget.existingAnnouncement?.emoji ?? widget.defaultEmoji).trim(),
       message: _messageController.text.trim(),
       link: _linkController.text.trim(),
       scanner: _scannerController.text.trim(),

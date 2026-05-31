@@ -102,7 +102,6 @@ service cloud.firestore {
     function eventCreateShapeIsValid() {
       return hasOnlyKeys([
             'title',
-            'emoji',
             'clubId',
             'clubName',
             'date',
@@ -115,7 +114,6 @@ service cloud.firestore {
           ]) &&
           hasAllKeys([
             'title',
-            'emoji',
             'clubId',
             'clubName',
             'date',
@@ -127,7 +125,6 @@ service cloud.firestore {
             'createdAt',
           ]) &&
           request.resource.data.title is string &&
-          request.resource.data.emoji is string &&
           request.resource.data.clubId is string &&
           request.resource.data.clubName is string &&
           request.resource.data.date is timestamp &&
@@ -141,7 +138,6 @@ service cloud.firestore {
     function eventUpdateIsValid() {
       return hasOnlyKeys([
             'title',
-            'emoji',
             'clubId',
             'clubName',
             'date',
@@ -156,7 +152,6 @@ service cloud.firestore {
           ]) &&
           hasAllKeys([
             'title',
-            'emoji',
             'clubId',
             'clubName',
             'date',
@@ -170,7 +165,6 @@ service cloud.firestore {
             'updatedAt',
           ]) &&
           request.resource.data.title is string &&
-          request.resource.data.emoji is string &&
           request.resource.data.clubId is string &&
           request.resource.data.clubName is string &&
           request.resource.data.date is timestamp &&
@@ -187,7 +181,6 @@ service cloud.firestore {
       return hasOnlyKeys([
             'clubId',
             'clubName',
-            'emoji',
             'message',
             'link',
             'scanner',
@@ -201,7 +194,6 @@ service cloud.firestore {
           hasAllKeys([
             'clubId',
             'clubName',
-            'emoji',
             'message',
             'link',
             'scanner',
@@ -213,7 +205,6 @@ service cloud.firestore {
           ]) &&
           request.resource.data.clubId is string &&
           request.resource.data.clubName is string &&
-          request.resource.data.emoji is string &&
           request.resource.data.message is string &&
           request.resource.data.link is string &&
           request.resource.data.scanner is string &&
@@ -230,7 +221,6 @@ service cloud.firestore {
       return hasOnlyKeys([
             'clubId',
             'clubName',
-            'emoji',
             'message',
             'link',
             'scanner',
@@ -246,7 +236,6 @@ service cloud.firestore {
           hasAllKeys([
             'clubId',
             'clubName',
-            'emoji',
             'message',
             'link',
             'scanner',
@@ -260,7 +249,6 @@ service cloud.firestore {
           ]) &&
           request.resource.data.clubId is string &&
           request.resource.data.clubName is string &&
-          request.resource.data.emoji is string &&
           request.resource.data.message is string &&
           request.resource.data.link is string &&
           request.resource.data.scanner is string &&
@@ -278,7 +266,6 @@ service cloud.firestore {
     function clubCreateShapeIsValid() {
       return hasOnlyKeys([
             'name',
-            'emoji',
             'category',
             'description',
             'tagline',
@@ -293,7 +280,6 @@ service cloud.firestore {
           ]) &&
           hasAllKeys([
             'name',
-            'emoji',
             'category',
             'description',
             'tagline',
@@ -307,7 +293,6 @@ service cloud.firestore {
             'createdAt',
           ]) &&
           request.resource.data.name is string &&
-          request.resource.data.emoji is string &&
           request.resource.data.category is string &&
           request.resource.data.description is string &&
           request.resource.data.tagline is string &&
@@ -325,7 +310,6 @@ service cloud.firestore {
     function clubManagedUpdateIsValid() {
       return hasOnlyKeys([
             'name',
-            'emoji',
             'category',
             'description',
             'tagline',
@@ -342,7 +326,6 @@ service cloud.firestore {
           ]) &&
           hasAllKeys([
             'name',
-            'emoji',
             'category',
             'description',
             'tagline',
@@ -358,7 +341,6 @@ service cloud.firestore {
             'updatedAt',
           ]) &&
           request.resource.data.name is string &&
-          request.resource.data.emoji is string &&
           request.resource.data.category is string &&
           request.resource.data.description is string &&
           request.resource.data.tagline is string &&

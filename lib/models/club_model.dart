@@ -5,7 +5,6 @@ import '../utils/app_formatters.dart';
 class Club {
   final String id;
   final String name;
-  final String emoji;
   final String category;
   final String role;
   final int memberCount;
@@ -21,7 +20,6 @@ class Club {
   const Club({
     required this.id,
     required this.name,
-    required this.emoji,
     required this.category,
     required this.role,
     required this.memberCount,
@@ -50,7 +48,6 @@ class Club {
     return Club(
       id: id,
       name: data['name']?.toString() ?? '',
-      emoji: data['emoji']?.toString() ?? '#',
       category: category,
       role: role,
       memberCount: _parseCount(
@@ -102,7 +99,6 @@ class Club {
     return Club(
       id: id,
       name: name,
-      emoji: emoji,
       category: category,
       role: role ?? this.role,
       memberCount: memberCount,

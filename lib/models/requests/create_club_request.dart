@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CreateClubRequest {
   final String name;
-  final String emoji;
   final String category;
   final String description;
   final String tagline;
@@ -14,7 +13,6 @@ class CreateClubRequest {
 
   const CreateClubRequest({
     required this.name,
-    required this.emoji,
     required this.category,
     required this.description,
     required this.tagline,
@@ -28,7 +26,6 @@ class CreateClubRequest {
   Map<String, dynamic> toFirestore(String actorUid) {
     return {
       'name': name.trim(),
-      'emoji': emoji.trim(),
       'category': category.trim(),
       'description': description.trim(),
       'tagline': tagline.trim(),

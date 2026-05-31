@@ -6,7 +6,6 @@ import '../utils/app_formatters.dart';
 class Event {
   final String id;
   final String title;
-  final String emoji;
   final String clubId;
   final String clubName;
   final DateTime date;
@@ -18,7 +17,6 @@ class Event {
   const Event({
     required this.id,
     required this.title,
-    required this.emoji,
     required this.clubId,
     required this.clubName,
     required this.date,
@@ -34,7 +32,6 @@ class Event {
     return Event(
       id: id,
       title: title,
-      emoji: emoji,
       clubId: clubId,
       clubName: clubName,
       date: date,
@@ -49,7 +46,6 @@ class Event {
     return Event(
       id: id,
       title: data['title']?.toString() ?? '',
-      emoji: data['emoji']?.toString() ?? '*',
       clubId: data['clubId']?.toString() ?? '',
       clubName: data['clubName']?.toString() ?? data['club']?.toString() ?? '',
       date: _parseDate(data['date']),

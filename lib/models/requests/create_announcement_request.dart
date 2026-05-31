@@ -3,7 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class CreateAnnouncementRequest {
   final String clubId;
   final String clubName;
-  final String emoji;
   final String message;
   final String link;
   final String scanner;
@@ -17,7 +16,6 @@ class CreateAnnouncementRequest {
   const CreateAnnouncementRequest({
     required this.clubId,
     required this.clubName,
-    required this.emoji,
     required this.message,
     required this.link,
     required this.scanner,
@@ -31,7 +29,6 @@ class CreateAnnouncementRequest {
     final map = <String, dynamic>{
       'clubId': clubId.trim(),
       'clubName': clubName.trim(),
-      'emoji': emoji.trim(),
       'message': message.trim(),
       'link': link.trim(),
       'scanner': scanner.trim(),

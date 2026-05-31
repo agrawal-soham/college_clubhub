@@ -12,13 +12,13 @@ class EventFormScreen extends StatefulWidget {
     super.key,
     required this.clubId,
     required this.clubName,
-    required this.defaultEmoji,
+
     this.existingEvent,
   });
 
   final String clubId;
   final String clubName;
-  final String defaultEmoji;
+
   final Event? existingEvent;
 
   bool get isEditMode => existingEvent != null;
@@ -127,7 +127,6 @@ class _EventFormScreenState extends State<EventFormScreen> {
 
     final request = CreateEventRequest(
       title: _titleController.text.trim(),
-      emoji: (widget.existingEvent?.emoji ?? widget.defaultEmoji).trim(),
       clubId: widget.clubId,
       clubName: widget.clubName,
       date: _selectedDateTime,

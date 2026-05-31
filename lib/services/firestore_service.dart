@@ -71,7 +71,6 @@ class FirestoreService {
       fieldName: 'actorUid',
     );
     final title = _requireTrimmedValue(request.title, fieldName: 'title');
-    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
     final clubName = _requireTrimmedValue(
       request.clubName,
@@ -100,7 +99,6 @@ class FirestoreService {
           _buildEventWriteData(
             actorUid: normalizedActorUid,
             title: title,
-            emoji: emoji,
             clubId: clubId,
             clubName: clubName,
             date: request.date,
@@ -127,7 +125,6 @@ class FirestoreService {
       fieldName: 'eventId',
     );
     final title = _requireTrimmedValue(request.title, fieldName: 'title');
-    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final clubId = _requireTrimmedValue(request.clubId, fieldName: 'clubId');
     final clubName = _requireTrimmedValue(
       request.clubName,
@@ -157,7 +154,6 @@ class FirestoreService {
           _buildEventUpdateData(
             actorUid: normalizedActorUid,
             title: title,
-            emoji: emoji,
             clubId: clubId,
             clubName: clubName,
             date: request.date,
@@ -190,7 +186,6 @@ class FirestoreService {
       request.clubName,
       fieldName: 'clubName',
     );
-    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
     final link = request.link.trim();
     final scanner = request.scanner.trim();
@@ -210,7 +205,6 @@ class FirestoreService {
             actorUid: normalizedActorUid,
             clubId: clubId,
             clubName: clubName,
-            emoji: emoji,
             message: message,
             link: link,
             scanner: scanner,
@@ -241,7 +235,6 @@ class FirestoreService {
       request.clubName,
       fieldName: 'clubName',
     );
-    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
     final link = request.link.trim();
     final scanner = request.scanner.trim();
@@ -262,7 +255,6 @@ class FirestoreService {
             actorUid: normalizedActorUid,
             clubId: clubId,
             clubName: clubName,
-            emoji: emoji,
             message: message,
             link: link,
             scanner: scanner,
@@ -294,7 +286,6 @@ class FirestoreService {
       fieldName: 'actorUid',
     );
     final name = _requireTrimmedValue(request.name, fieldName: 'name');
-    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final category = _requireTrimmedValue(
       request.category,
       fieldName: 'category',
@@ -336,7 +327,6 @@ class FirestoreService {
           _buildClubWriteData(
             actorUid: normalizedActorUid,
             name: name,
-            emoji: emoji,
             category: category,
             description: description,
             tagline: tagline,
@@ -361,7 +351,6 @@ class FirestoreService {
     );
     final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
     final name = _requireTrimmedValue(request.name, fieldName: 'name');
-    final emoji = _requireTrimmedValue(request.emoji, fieldName: 'emoji');
     final category = _requireTrimmedValue(
       request.category,
       fieldName: 'category',
@@ -404,7 +393,6 @@ class FirestoreService {
           _buildClubUpdateData(
             actorUid: normalizedActorUid,
             name: name,
-            emoji: emoji,
             category: category,
             description: description,
             tagline: tagline,
@@ -1147,7 +1135,6 @@ class FirestoreService {
   Map<String, dynamic> _buildEventWriteData({
     required String actorUid,
     required String title,
-    required String emoji,
     required String clubId,
     required String clubName,
     required DateTime date,
@@ -1158,7 +1145,6 @@ class FirestoreService {
   }) {
     return CreateEventRequest(
       title: title,
-      emoji: emoji,
       clubId: clubId,
       clubName: clubName,
       date: date,
@@ -1172,7 +1158,6 @@ class FirestoreService {
   Map<String, dynamic> _buildEventUpdateData({
     required String actorUid,
     required String title,
-    required String emoji,
     required String clubId,
     required String clubName,
     required DateTime date,
@@ -1183,7 +1168,6 @@ class FirestoreService {
   }) {
     return {
       'title': title,
-      'emoji': emoji,
       'clubId': clubId,
       'clubName': clubName,
       'date': Timestamp.fromDate(date),
@@ -1200,7 +1184,6 @@ class FirestoreService {
     required String actorUid,
     required String clubId,
     required String clubName,
-    required String emoji,
     required String message,
     required String link,
     required String scanner,
@@ -1212,7 +1195,6 @@ class FirestoreService {
     return CreateAnnouncementRequest(
       clubId: clubId,
       clubName: clubName,
-      emoji: emoji,
       message: message,
       link: link,
       scanner: scanner,
@@ -1227,7 +1209,6 @@ class FirestoreService {
     required String actorUid,
     required String clubId,
     required String clubName,
-    required String emoji,
     required String message,
     required String link,
     required String scanner,
@@ -1239,7 +1220,6 @@ class FirestoreService {
     return {
       'clubId': clubId,
       'clubName': clubName,
-      'emoji': emoji,
       'message': message,
       'link': link,
       'scanner': scanner,
@@ -1258,7 +1238,6 @@ class FirestoreService {
   Map<String, dynamic> _buildClubWriteData({
     required String actorUid,
     required String name,
-    required String emoji,
     required String category,
     required String description,
     required String tagline,
@@ -1270,7 +1249,6 @@ class FirestoreService {
   }) {
     return CreateClubRequest(
       name: name,
-      emoji: emoji,
       category: category,
       description: description,
       tagline: tagline,
@@ -1285,7 +1263,6 @@ class FirestoreService {
   Map<String, dynamic> _buildClubUpdateData({
     required String actorUid,
     required String name,
-    required String emoji,
     required String category,
     required String description,
     required String tagline,
@@ -1297,7 +1274,6 @@ class FirestoreService {
   }) {
     return {
       'name': name,
-      'emoji': emoji,
       'category': category,
       'description': description,
       'tagline': tagline,

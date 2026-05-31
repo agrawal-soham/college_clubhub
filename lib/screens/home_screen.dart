@@ -119,7 +119,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: AnnouncementFormScreen(
             clubId: announcement.clubId,
             clubName: announcement.clubName,
-            defaultEmoji: announcement.emoji,
             existingAnnouncement: announcement,
           ),
         ),
@@ -527,7 +526,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: AnnouncementFormScreen(
             clubId: club.id,
             clubName: club.name,
-            defaultEmoji: club.emoji,
           ),
         ),
       ),
@@ -751,7 +749,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    Text(club.emoji, style: const TextStyle(fontSize: 26)),
                   ],
                 ),
                 const Spacer(),
@@ -827,17 +824,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Stack(
                     children: [
-                      Positioned(
-                        right: -10,
-                        bottom: -10,
-                        child: Text(
-                          event.emoji,
-                          style: TextStyle(
-                            fontSize: 70,
-                            color: Colors.white.withOpacity(0.15),
-                          ),
-                        ),
-                      ),
+
                       Positioned(
                         top: 10,
                         right: 10,
@@ -860,12 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      Center(
-                        child: Text(
-                          event.emoji,
-                          style: const TextStyle(fontSize: 36),
-                        ),
-                      ),
+
                     ],
                   ),
                 ),
@@ -994,11 +976,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Expanded(
                           child: Row(
                             children: [
-                              Text(
-                                announcement.emoji,
-                                style: const TextStyle(fontSize: 16),
-                              ),
-                              const SizedBox(width: 6),
+
                               Expanded(
                                 child: Text(
                                   announcement.clubName,
@@ -1235,7 +1213,6 @@ class _HomeScreenState extends State<HomeScreen> {
           contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           title: Row(
             children: [
-              Text(announcement.emoji, style: const TextStyle(fontSize: 18)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

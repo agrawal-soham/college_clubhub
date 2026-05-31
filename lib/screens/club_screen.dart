@@ -285,7 +285,6 @@ class _ClubScreenState extends State<ClubScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(club.emoji, style: const TextStyle(fontSize: 28)),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,

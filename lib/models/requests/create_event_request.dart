@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CreateEventRequest {
   final String title;
-  final String emoji;
   final String clubId;
   final String clubName;
   final DateTime date;
@@ -13,7 +12,6 @@ class CreateEventRequest {
 
   const CreateEventRequest({
     required this.title,
-    required this.emoji,
     required this.clubId,
     required this.clubName,
     required this.date,
@@ -26,7 +24,6 @@ class CreateEventRequest {
   Map<String, dynamic> toFirestore(String actorUid) {
     return {
       'title': title.trim(),
-      'emoji': emoji.trim(),
       'clubId': clubId.trim(),
       'clubName': clubName.trim(),
       'date': Timestamp.fromDate(date),

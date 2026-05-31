@@ -44,7 +44,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _emojiController = TextEditingController();
   final TextEditingController _categoryController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _taglineController = TextEditingController();
@@ -66,7 +65,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     super.initState();
     final existingClub = widget.existingClub;
     _nameController.text = existingClub?.name ?? '';
-    _emojiController.text = existingClub?.emoji ?? '';
     _categoryController.text = existingClub?.category ?? '';
     _descriptionController.text = existingClub?.description ?? '';
     _taglineController.text = existingClub?.tagline ?? '';
@@ -79,7 +77,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   @override
   void dispose() {
     _nameController.dispose();
-    _emojiController.dispose();
     _categoryController.dispose();
     _descriptionController.dispose();
     _taglineController.dispose();
@@ -137,7 +134,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     final selectedTheme = _themePresets[_selectedThemeIndex];
     final request = CreateClubRequest(
       name: _nameController.text.trim(),
-      emoji: _emojiController.text.trim(),
       category: _categoryController.text.trim(),
       description: _descriptionController.text.trim(),
       tagline: _taglineController.text.trim(),
@@ -251,14 +247,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                     }
                     return null;
                   },
-                ),
-                const SizedBox(height: 18),
-                _buildLabel('EMOJI'),
-                const SizedBox(height: 8),
-                _buildTextField(
-                  controller: _emojiController,
-                  hintText: 'Use one emoji',
-                  validator: (value) => null,
                 ),
                 const SizedBox(height: 18),
                 _buildLabel('CATEGORY'),

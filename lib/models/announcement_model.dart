@@ -9,7 +9,6 @@ class Announcement {
   final String id;
   final String clubId;
   final String clubName;
-  final String emoji;
   final String message;
   final String link;
   final String scanner;
@@ -25,7 +24,6 @@ class Announcement {
     required this.id,
     required this.clubId,
     required this.clubName,
-    required this.emoji,
     required this.message,
     required this.link,
     required this.scanner,
@@ -41,7 +39,6 @@ class Announcement {
       id: id,
       clubId: data['clubId']?.toString() ?? '',
       clubName: data['clubName']?.toString() ?? data['club']?.toString() ?? '',
-      emoji: data['emoji']?.toString() ?? '!',
       message: data['message']?.toString() ?? '',
       link: data['link']?.toString() ?? data['url']?.toString() ?? '',
       scanner:

@@ -612,7 +612,6 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(club.emoji, style: const TextStyle(fontSize: 34)),
           const SizedBox(height: 10),
           Text(
             club.name,
