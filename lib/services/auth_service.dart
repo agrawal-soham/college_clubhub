@@ -18,7 +18,7 @@ class AuthService {
   static const String _allowedDomain = '@iiitm.ac.in';
 
   // Stream to listen to auth state changes
-  Stream<User?> get userStream => _auth.authStateChanges();
+  Stream<User?> get userStream => _auth.userChanges();
 
   // Sign Up
   Future<AuthResult> signUp(
@@ -32,6 +32,10 @@ class AuthService {
           .createUserWithEmailAndPassword(email: email, password: password)
           .timeout(_authTimeout);
       User? user = result.user;
+
+      if (user != null && !user.emailVerified) {
+        await user.sendEmailVerification();
+      }
 
       // Create user doc in Firestore (don't block sign-up success)
       try {
@@ -120,6 +124,12 @@ class AuthService {
       UserCredential result = await _auth
           .signInWithEmailAndPassword(email: email, password: password)
           .timeout(_authTimeout);
+          
+      if (result.user != null && !result.user!.emailVerified) {
+        await _auth.signOut();
+        return const AuthResult(error: 'Verify your email first');
+      }
+      
       return AuthResult(user: result.user);
     } on FirebaseAuthException catch (e) {
       return AuthResult(error: _mapAuthError(e.code));

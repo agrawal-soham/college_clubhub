@@ -104,6 +104,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       );
     }
+    
+    // Pop the register screen so AuthGate can take over
+    Navigator.of(context).pop();
   }
 
   @override

@@ -11,6 +11,7 @@ import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/membership_service.dart';
+import 'screens/verify_email_screen.dart';
 import 'utils/theme.dart';
 
 Future<void> main() async {
@@ -69,6 +70,11 @@ class AuthGate extends StatelessWidget {
 
         if (snapshot.hasData) {
           final user = snapshot.data!;
+          
+          if (!user.emailVerified) {
+            return const VerifyEmailScreen();
+          }
+
           return FutureBuilder<UserModel?>(
             future: context.read<FirestoreService>().getUser(user.uid),
             builder: (context, profileSnapshot) {

@@ -81,20 +81,22 @@ service cloud.firestore {
     }
 
     function userCreateShapeIsValid() {
-      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
-          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
+          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
           request.resource.data.name is string &&
           request.resource.data.email is string &&
           request.resource.data.avatarUrl is string &&
+          request.resource.data.gender is string &&
           request.resource.data.isAdmin == false;
     }
 
     function userUpdateShapeIsValid() {
-      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
-          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin']) &&
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
+          hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
           request.resource.data.name is string &&
           request.resource.data.email is string &&
           request.resource.data.avatarUrl is string &&
+          request.resource.data.gender is string &&
           request.resource.data.joinedAt == resource.data.joinedAt &&
           request.resource.data.isAdmin == resource.data.isAdmin;
     }

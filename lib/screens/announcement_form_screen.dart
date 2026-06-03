@@ -162,7 +162,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       }
 
       Navigator.pop(context, widget.isEditMode ? 'updated' : 'created');
-    } catch (_) {
+    } catch (e) {
+      print('Error creating announcement: $e');
       if (!mounted) {
         return;
       }
