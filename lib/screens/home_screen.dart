@@ -1051,25 +1051,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 1,
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        announcement.visibleUntil == null
-                            ? 'Home feed visibility: no end date'
-                            : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
-                        style: TextStyle(
-                          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
-                          fontSize: 12,
-                        ),
-                      ),
-                      if (announcement.visibleUntil != null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
-                          style: TextStyle(
-                            color: isLight ? t.secondaryText.withOpacity(0.7) : Colors.white.withOpacity(0.4),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                      // Text(
+                      //   announcement.visibleUntil == null
+                      //       ? 'Home feed visibility: no end date'
+                      //       : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
+                      //   style: TextStyle(
+                      //     color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                      //     fontSize: 12,
+                      //   ),
+                      // ),
+                      // if (announcement.visibleUntil != null) ...[
+                      //   const SizedBox(height: 6),
+                      //   Text(
+                      //     'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
+                      //     style: TextStyle(
+                      //       color: isLight ? t.secondaryText.withOpacity(0.7) : Colors.white.withOpacity(0.4),
+                      //       fontSize: 12,
+                      //     ),
+                      //   ),
+                      // ],
                       if (announcement.link.trim().isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _buildAnnouncementAction(
