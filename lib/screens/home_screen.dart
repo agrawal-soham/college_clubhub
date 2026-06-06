@@ -12,6 +12,7 @@ import '../models/home_data_model.dart';
 import '../models/user_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../services/notification_service.dart';
 import '../utils/app_formatters.dart';
 import '../utils/theme.dart';
 import '../widgets/role_gate.dart';
@@ -28,7 +29,9 @@ enum _NoticeFilter { all, myClubs, membersOnly, expiringSoon }
 enum _NoticeSort { newest, oldest, expiringSoon }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.initialSelectedIndex = 0});
+
+  final int initialSelectedIndex;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -51,14 +54,32 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedIndex = widget.initialSelectedIndex;
     _homeFuture = _loadHomeData();
     _announcementsFuture = _loadAnnouncements();
+    NotificationService.instance.homeTabIndexNotifier.addListener(_handleHomeTabIndexChange);
+
+    final requestedIndex = NotificationService.instance.homeTabIndexNotifier.value;
+    if (requestedIndex != null) {
+      _selectedIndex = requestedIndex;
+      NotificationService.instance.homeTabIndexNotifier.value = null;
+    }
   }
 
   @override
   void dispose() {
+    NotificationService.instance.homeTabIndexNotifier.removeListener(_handleHomeTabIndexChange);
     _noticeSearchController.dispose();
     super.dispose();
+  }
+
+  void _handleHomeTabIndexChange() {
+    final requestedIndex = NotificationService.instance.homeTabIndexNotifier.value;
+    if (requestedIndex == null || !mounted) {
+      return;
+    }
+    setState(() => _selectedIndex = requestedIndex);
+    NotificationService.instance.homeTabIndexNotifier.value = null;
   }
 
   Future<HomeData> _loadHomeData() {
@@ -1051,25 +1072,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         height: 1,
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        announcement.visibleUntil == null
-                            ? 'Home feed visibility: no end date'
-                            : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
-                        style: TextStyle(
-                          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
-                          fontSize: 12,
-                        ),
-                      ),
-                      if (announcement.visibleUntil != null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
-                          style: TextStyle(
-                            color: isLight ? t.secondaryText.withOpacity(0.7) : Colors.white.withOpacity(0.4),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+                      // Text(
+                      //   announcement.visibleUntil == null
+                      //       ? 'Home feed visibility: no end date'
+                      //       : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
+                      //   style: TextStyle(
+                      //     color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                      //     fontSize: 12,
+                      //   ),
+                      // ),
+                      // if (announcement.visibleUntil != null) ...[
+                      //   const SizedBox(height: 6),
+                      //   Text(
+                      //     'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
+                      //     style: TextStyle(
+                      //       color: isLight ? t.secondaryText.withOpacity(0.7) : Colors.white.withOpacity(0.4),
+                      //       fontSize: 12,
+                      //     ),
+                      //   ),
+                      // ],
                       if (announcement.link.trim().isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _buildAnnouncementAction(

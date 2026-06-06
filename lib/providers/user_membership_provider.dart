@@ -5,6 +5,7 @@ import '../models/membership_model.dart';
 import '../models/user_model.dart';
 import '../services/firestore_service.dart';
 import '../services/membership_service.dart';
+import '../services/notification_service.dart';
 
 class UserMembershipProvider extends ChangeNotifier {
   UserMembershipProvider({
@@ -62,6 +63,7 @@ class UserMembershipProvider extends ChangeNotifier {
 
       final memberships = results[0] as List<MembershipModel>;
       final user = results[1] as UserModel?;
+      final oldRoles = Map<String, String>.from(_roleByClubId);
 
       _roleByClubId
         ..clear()
@@ -72,6 +74,14 @@ class UserMembershipProvider extends ChangeNotifier {
         );
       _isAppAdmin = user?.isAdmin == true;
       _hasLoaded = true;
+
+      if (!kIsWeb && defaultTargetPlatform != TargetPlatform.windows) {
+        try {
+          await NotificationService.instance.syncTopics(oldRoles, _roleByClubId);
+        } catch (_) {
+          // Ignore notification topic sync failures to avoid blocking membership refresh.
+        }
+      }
 
       try {
         final pendingClubIds = await _fetchPendingRequestClubIds();

@@ -91,14 +91,27 @@ service cloud.firestore {
     }
 
     function userUpdateShapeIsValid() {
-      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
+      return hasOnlyKeys([
+            'name',
+            'email',
+            'avatarUrl',
+            'joinedAt',
+            'isAdmin',
+            'gender',
+            'fcmToken',
+            'notificationsEnabled',
+          ]) &&
           hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
           request.resource.data.name is string &&
           request.resource.data.email is string &&
           request.resource.data.avatarUrl is string &&
           request.resource.data.gender is string &&
           request.resource.data.joinedAt == resource.data.joinedAt &&
-          request.resource.data.isAdmin == resource.data.isAdmin;
+          request.resource.data.isAdmin == resource.data.isAdmin &&
+          (!request.resource.data.keys().hasAny(['fcmToken']) ||
+            request.resource.data.fcmToken is string) &&
+          (!request.resource.data.keys().hasAny(['notificationsEnabled']) ||
+            request.resource.data.notificationsEnabled is bool);
     }
 
     function eventCreateShapeIsValid() {

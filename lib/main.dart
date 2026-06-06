@@ -11,8 +11,11 @@ import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'services/membership_service.dart';
+import 'services/notification_service.dart';
 import 'screens/verify_email_screen.dart';
 import 'utils/theme.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,13 +40,17 @@ class ClubHubApp extends StatelessWidget {
         ChangeNotifierProvider<ThemeController>.value(value: themeController),
       ],
       child: Consumer<ThemeController>(
-        builder: (context, theme, _) => MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightThemeForGender(theme.gender),
-          darkTheme: AppTheme.darkTheme,
-          themeMode: theme.themeMode,
-          home: const AuthGate(),
-        ),
+        builder: (context, theme, _) {
+          NotificationService.instance.registerNavigatorKey(navigatorKey);
+          return MaterialApp(
+            navigatorKey: navigatorKey,
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightThemeForGender(theme.gender),
+            darkTheme: AppTheme.darkTheme,
+            themeMode: theme.themeMode,
+            home: const AuthGate(),
+          );
+        },
       ),
     );
   }
@@ -84,6 +91,7 @@ class AuthGate extends StatelessWidget {
                   profile?.gender ?? 'male',
                   persist: false,
                 );
+                Future.microtask(() => NotificationService.instance.init(user.uid));
               }
 
               if (profileSnapshot.connectionState == ConnectionState.waiting) {
