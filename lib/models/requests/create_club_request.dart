@@ -8,8 +8,6 @@ class CreateClubRequest {
   final String founded;
   final String faculty;
   final String location;
-  final List<int> cardGradientValues;
-  final List<int> bannerGradientValues;
 
   const CreateClubRequest({
     required this.name,
@@ -19,8 +17,6 @@ class CreateClubRequest {
     required this.founded,
     required this.faculty,
     required this.location,
-    required this.cardGradientValues,
-    required this.bannerGradientValues,
   });
 
   Map<String, dynamic> toFirestore(String actorUid) {
@@ -33,8 +29,6 @@ class CreateClubRequest {
       'faculty': faculty.trim(),
       'location': location.trim(),
       'memberCount': 0,
-      'cardGradient': List<int>.from(cardGradientValues),
-      'bannerGradient': List<int>.from(bannerGradientValues),
       'createdBy': actorUid.trim(),
       'createdAt': FieldValue.serverTimestamp(),
     };

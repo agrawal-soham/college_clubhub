@@ -712,7 +712,7 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 1.35,
+        childAspectRatio: 0.85, // ← matches club_screen
       ),
       itemCount: clubs.length,
       itemBuilder: (context, index) {
@@ -732,74 +732,50 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
               ),
             );
-
             if (result != null) {
               await _refreshHome();
             }
           },
-          child: GlassCard(
-            padding: const EdgeInsets.all(14),
-            borderRadius: 18,
-            backgroundGradient: club.cardGradient,
-            imageAssetPath: club.imageAssetPath,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isExecutive
-                            ? const Color(0xFFD4A017).withOpacity(0.2)
-                            : Colors.white.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        club.role,
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: isExecutive
-                              ? const Color(0xFFD4A017)
-                              : Colors.white.withOpacity(0.7),
-                        ),
-                      ),
+          child: Stack(
+            children: [
+              // ── Base card (image + name + members) ──
+              GlassCard(
+                padding: EdgeInsets.zero,
+                borderRadius: 16,
+                imageAssetPath: club.imageAssetPath,
+                clubName: club.name,
+                memberCount: club.memberCount,
+                child: const SizedBox.shrink(),
+              ),
+
+              // ── Role badge overlaid on top-left ──
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isExecutive
+                        ? const Color(0xFFD4A017).withOpacity(0.85)
+                        : Colors.black.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    club.role,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      color: isExecutive
+                          ? Colors.black
+                          : Colors.white.withOpacity(0.85),
                     ),
-                  ],
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        club.name,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${club.memberCount} members',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.white.withOpacity(0.45),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },

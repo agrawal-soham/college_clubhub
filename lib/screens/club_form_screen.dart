@@ -19,29 +19,6 @@ class ClubFormScreen extends StatefulWidget {
 }
 
 class _ClubFormScreenState extends State<ClubFormScreen> {
-  static final List<_ThemePreset> _defaultPresets = <_ThemePreset>[
-    _ThemePreset(
-      name: 'Midnight Circuit',
-      cardGradientValues: const <int>[0xFF050A1A, 0xFF1A2A6B],
-      bannerGradientValues: const <int>[0xFF050A1A, 0xFF0F4C6B, 0xFFD4A017],
-    ),
-    _ThemePreset(
-      name: 'Crimson Stage',
-      cardGradientValues: const <int>[0xFF1A0505, 0xFF6B0F0F],
-      bannerGradientValues: const <int>[0xFF1A0505, 0xFF8B1A1A, 0xFFD4A017],
-    ),
-    _ThemePreset(
-      name: 'Emerald Forum',
-      cardGradientValues: const <int>[0xFF051A05, 0xFF1A6B1A],
-      bannerGradientValues: const <int>[0xFF051A05, 0xFF1A6B1A, 0xFF8FD694],
-    ),
-    _ThemePreset(
-      name: 'Copper Arena',
-      cardGradientValues: const <int>[0xFF1B1208, 0xFF8B5E3C],
-      bannerGradientValues: const <int>[0xFF1B1208, 0xFF8B5E3C, 0xFFE2B46A],
-    ),
-  ];
-
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _categoryController = TextEditingController();
@@ -52,8 +29,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   final TextEditingController _locationController = TextEditingController();
   final FirestoreService _firestoreService = FirestoreService();
 
-  late List<_ThemePreset> _themePresets;
-  int _selectedThemeIndex = 0;
   bool _isSaving = false;
   String? _errorText;
   bool _didScheduleUnauthorizedPop = false;
@@ -71,7 +46,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     _foundedController.text = existingClub?.founded ?? '';
     _facultyController.text = existingClub?.faculty ?? '';
     _locationController.text = existingClub?.location ?? '';
-    _themePresets = _buildThemePresets(existingClub);
   }
 
   @override
@@ -84,35 +58,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     _facultyController.dispose();
     _locationController.dispose();
     super.dispose();
-  }
-
-  List<_ThemePreset> _buildThemePresets(Club? club) {
-    final presets = List<_ThemePreset>.from(_defaultPresets);
-    if (club == null) {
-      return presets;
-    }
-
-    final existingPreset = _ThemePreset(
-      name: 'Current Theme',
-      cardGradientValues: club.cardGradient
-          .map((color) => color.value)
-          .toList(),
-      bannerGradientValues: club.bannerGradient
-          .map((color) => color.value)
-          .toList(),
-    );
-
-    final matchedIndex = presets.indexWhere(
-      (preset) => preset.matches(existingPreset),
-    );
-    if (matchedIndex >= 0) {
-      _selectedThemeIndex = matchedIndex;
-      return presets;
-    }
-
-    presets.insert(0, existingPreset);
-    _selectedThemeIndex = 0;
-    return presets;
   }
 
   Future<void> _save() async {
@@ -131,7 +76,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       _errorText = null;
     });
 
-    final selectedTheme = _themePresets[_selectedThemeIndex];
     final request = CreateClubRequest(
       name: _nameController.text.trim(),
       category: _categoryController.text.trim(),
@@ -140,8 +84,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
       founded: _foundedController.text.trim(),
       faculty: _facultyController.text.trim(),
       location: _locationController.text.trim(),
-      cardGradientValues: selectedTheme.cardGradientValues,
-      bannerGradientValues: selectedTheme.bannerGradientValues,
     );
 
     try {
@@ -321,74 +263,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                   },
                 ),
                 const SizedBox(height: 18),
-                _buildLabel('THEME'),
-                const SizedBox(height: 10),
-                Column(
-                  children: List<Widget>.generate(_themePresets.length, (
-                    index,
-                  ) {
-                    final preset = _themePresets[index];
-                    final isSelected = _selectedThemeIndex == index;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: InkWell(
-                        onTap: _isSaving
-                            ? null
-                            : () => setState(() => _selectedThemeIndex = index),
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1A1A1A),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: isSelected
-                                  ? const Color(0xFFD4A017)
-                                  : Colors.white.withOpacity(0.08),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      preset.name,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 10),
-                                    _buildGradientPreview(
-                                      label: 'Card',
-                                      values: preset.cardGradientValues,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    _buildGradientPreview(
-                                      label: 'Banner',
-                                      values: preset.bannerGradientValues,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Icon(
-                                isSelected
-                                    ? Icons.check_circle
-                                    : Icons.radio_button_unchecked,
-                                color: isSelected
-                                    ? const Color(0xFFD4A017)
-                                    : Colors.white.withOpacity(0.35),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
                 if (_errorText != null) ...[
                   const SizedBox(height: 18),
                   Text(
@@ -425,40 +299,6 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildGradientPreview({
-    required String label,
-    required List<int> values,
-  }) {
-    return Row(
-      children: [
-        SizedBox(
-          width: 48,
-          child: Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            height: 28,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: values.map((value) => Color(value)).toList(),
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -502,35 +342,5 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         ),
       ),
     );
-  }
-}
-
-class _ThemePreset {
-  const _ThemePreset({
-    required this.name,
-    required this.cardGradientValues,
-    required this.bannerGradientValues,
-  });
-
-  final String name;
-  final List<int> cardGradientValues;
-  final List<int> bannerGradientValues;
-
-  bool matches(_ThemePreset other) {
-    return _listEquals(cardGradientValues, other.cardGradientValues) &&
-        _listEquals(bannerGradientValues, other.bannerGradientValues);
-  }
-
-  bool _listEquals(List<int> left, List<int> right) {
-    if (left.length != right.length) {
-      return false;
-    }
-
-    for (var index = 0; index < left.length; index++) {
-      if (left[index] != right[index]) {
-        return false;
-      }
-    }
-    return true;
   }
 }

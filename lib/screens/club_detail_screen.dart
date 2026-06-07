@@ -389,71 +389,22 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
       children: [
         Positioned.fill(
           child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: club.bannerGradient),
+            decoration: const BoxDecoration(
+              color: Color(0xFF151515),
             ),
           ),
         ),
         if (club.imageAssetPath != null)
           Positioned.fill(
-            child: Opacity(
-              opacity: 0.35,
-              child: Image.asset(club.imageAssetPath!, fit: BoxFit.cover),
-            ),
-          ),
-        if (club.imageAssetPath != null)
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withOpacity(0.9),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.4, 1.0],
-                ),
-              ),
-            ),
+            child: Image.asset(club.imageAssetPath!, fit: BoxFit.cover),
           ),
         Container(
           width: double.infinity,
+          height: 250,
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-          const SizedBox(height: 8),
-          Text(
-            club.name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          if (club.tagline.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              club.tagline,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.white.withOpacity(0.75),
-                letterSpacing: 1.8,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              _buildHeroStat('Members', '${club.memberCount}'),
-              _buildHeroStat('Upcoming', '${detail.upcomingEvents.length}'),
-              _buildHeroStat('Past', '${detail.pastEvents.length}'),
-            ],
-          ),
-          const SizedBox(height: 18),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 10,
@@ -560,30 +511,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
 );
 }
 
-  Widget _buildHeroStat(String label, String value) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.white.withOpacity(0.7),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+
 
   Widget _buildScrollChild(Widget child) {
     return SingleChildScrollView(

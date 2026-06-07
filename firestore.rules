@@ -288,8 +288,6 @@ service cloud.firestore {
             'faculty',
             'location',
             'memberCount',
-            'cardGradient',
-            'bannerGradient',
             'createdBy',
             'createdAt',
           ]) &&
@@ -302,8 +300,6 @@ service cloud.firestore {
             'faculty',
             'location',
             'memberCount',
-            'cardGradient',
-            'bannerGradient',
             'createdBy',
             'createdAt',
           ]) &&
@@ -315,10 +311,6 @@ service cloud.firestore {
           request.resource.data.faculty is string &&
           request.resource.data.location is string &&
           request.resource.data.memberCount is int &&
-          request.resource.data.cardGradient is list &&
-          request.resource.data.bannerGradient is list &&
-          request.resource.data.cardGradient.size() >= 2 &&
-          request.resource.data.bannerGradient.size() >= 2 &&
           request.resource.data.createdBy is string;
     }
 
@@ -332,8 +324,6 @@ service cloud.firestore {
             'faculty',
             'location',
             'memberCount',
-            'cardGradient',
-            'bannerGradient',
             'createdBy',
             'createdAt',
             'updatedBy',
@@ -348,8 +338,6 @@ service cloud.firestore {
             'faculty',
             'location',
             'memberCount',
-            'cardGradient',
-            'bannerGradient',
             'createdBy',
             'createdAt',
             'updatedBy',
@@ -363,10 +351,6 @@ service cloud.firestore {
           request.resource.data.faculty is string &&
           request.resource.data.location is string &&
           request.resource.data.memberCount is int &&
-          request.resource.data.cardGradient is list &&
-          request.resource.data.bannerGradient is list &&
-          request.resource.data.cardGradient.size() >= 2 &&
-          request.resource.data.bannerGradient.size() >= 2 &&
           request.resource.data.createdBy == resource.data.createdBy &&
           request.resource.data.createdAt == resource.data.createdAt &&
           request.resource.data.memberCount == resource.data.memberCount &&

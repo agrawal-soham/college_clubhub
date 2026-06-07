@@ -606,7 +606,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: club.bannerGradient),
+        color: const Color(0xFF151515),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
