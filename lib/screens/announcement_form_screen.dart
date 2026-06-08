@@ -41,6 +41,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _messageController = TextEditingController();
+  final TextEditingController _topicController = TextEditingController();
   final TextEditingController _linkController = TextEditingController();
   final TextEditingController _scannerController = TextEditingController();
   final TextEditingController _tagController = TextEditingController();
@@ -65,6 +66,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     super.initState();
     final existingAnnouncement = widget.existingAnnouncement;
     _messageController.text = existingAnnouncement?.message ?? '';
+    _topicController.text = existingAnnouncement?.topic ?? '';
     _linkController.text = existingAnnouncement?.link ?? '';
     _scannerController.text = existingAnnouncement?.scanner ?? '';
     _tagController.text = existingAnnouncement?.tag ?? '';
@@ -84,6 +86,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   @override
   void dispose() {
     _messageController.dispose();
+    _topicController.dispose();
     _linkController.dispose();
     _scannerController.dispose();
     _tagController.dispose();
@@ -132,6 +135,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     final request = CreateAnnouncementRequest(
       clubId: widget.clubId,
       clubName: widget.clubName,
+      topic: _topicController.text.trim(),
       message: _messageController.text.trim(),
       link: _linkController.text.trim(),
       scanner: _scannerController.text.trim(),
@@ -571,6 +575,19 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                   validator: (value) {
                     if ((value ?? '').trim().isEmpty) {
                       return 'Enter a tag.';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 18),
+                _buildLabel('TOPIC'),
+                const SizedBox(height: 8),
+                _buildTextField(
+                  controller: _topicController,
+                  hintText: 'Enter notice topic...',
+                  validator: (value) {
+                    if ((value ?? '').trim().isEmpty) {
+                      return 'Enter a topic.';
                     }
                     return null;
                   },

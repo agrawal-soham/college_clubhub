@@ -27,9 +27,96 @@ class GlassCard extends StatelessWidget {
     final t = context.appTokens;
     final isLight = context.isLightMode;
 
-    Widget cardContent = ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: Container(
+    Widget cardContent;
+
+    if (imageAssetPath != null) {
+      // ── Image card layout (club cards with image + info strip) ──
+      cardContent = ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isLight ? t.surface : const Color(0xFF1C1C1C),
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(
+              color: isLight ? t.border : Colors.white.withOpacity(0.08),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.4),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── Top: full-bleed image ──────────────────────────
+              Expanded(
+                child: Image.asset(
+                  imageAssetPath!,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                ),
+              ),
+              // ── Bottom: info strip ────────────────────────────
+              Container(
+                height: 58,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                color: isLight ? t.surface : const Color(0xFF1C1C1C),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (clubName != null)
+                      Text(
+                        clubName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                          color: isLight ? t.primaryText : Colors.white,
+                        ),
+                      ),
+                    if (memberCount != null) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.people_alt_outlined,
+                            size: 10,
+                            color: isLight
+                                ? t.secondaryText
+                                : Colors.white.withOpacity(0.35),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$memberCount members',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w400,
+                              color: isLight
+                                  ? t.secondaryText
+                                  : Colors.white.withOpacity(0.4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      // ── Simple card layout (event cards, notice cards, etc.) ──
+      cardContent = Container(
+        padding: padding,
         decoration: BoxDecoration(
           color: isLight ? t.surface : const Color(0xFF1C1C1C),
           borderRadius: BorderRadius.circular(borderRadius),
@@ -45,73 +132,9 @@ class GlassCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // ── Top: full-bleed image ──────────────────────────
-            Expanded(
-              // ← no flex, fills everything above the 52px strip
-              child: Image.asset(
-                imageAssetPath!,
-                fit: BoxFit.cover,
-                width: double.infinity,
-              ),
-            ),
-            // ── Bottom: info strip ────────────────────────────
-            Container(
-              height: 58, // ← fixed, compact
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: isLight ? t.surface : const Color(0xFF1C1C1C),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (clubName != null)
-                    Text(
-                      clubName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2, 
-                        color: isLight ? t.primaryText : Colors.white,
-                      ),
-                    ),
-                  if (memberCount != null) ...[
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons
-                              .people_alt_outlined, // ← small icon for visual break
-                          size: 10,
-                          color: isLight
-                              ? t.secondaryText
-                              : Colors.white.withOpacity(0.35),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '$memberCount members',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight
-                                .w400, // ← light, contrasts the bold name
-                            color: isLight
-                                ? t.secondaryText
-                                : Colors.white.withOpacity(0.4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+        child: child,
+      );
+    }
 
     if (onTap != null) {
       return GestureDetector(onTap: onTap, child: cardContent);

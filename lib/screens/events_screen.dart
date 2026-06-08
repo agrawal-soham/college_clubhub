@@ -59,7 +59,13 @@ class _EventsScreenState extends State<EventsScreen> {
   Future<void> _openEventForm(BuildContext context) async {
     final memberships = context.read<UserMembershipProvider>();
     final clubs = await _userClubsFuture;
-    final execClubs = clubs.where((c) => c.role.toLowerCase() == 'executive').toList();
+    final execClubs = clubs
+        .where(
+          (c) =>
+              c.role.toLowerCase() == 'executive' ||
+              c.role.toLowerCase() == 'member',
+        )
+        .toList();
     
     if (execClubs.isEmpty) {
       if (!context.mounted) return;
@@ -179,7 +185,9 @@ class _EventsScreenState extends State<EventsScreen> {
         }
 
         final memberships = context.watch<UserMembershipProvider>();
-        final hasExecRoles = memberships.roleByClubId.values.any((r) => r.toLowerCase() == 'executive');
+        final hasExecRoles = memberships.roleByClubId.values.any(
+          (r) => r.toLowerCase() == 'executive' || r.toLowerCase() == 'member',
+        );
 
         return SafeArea(
           child: Column(

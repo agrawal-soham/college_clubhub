@@ -187,6 +187,7 @@ class FirestoreService {
       fieldName: 'clubName',
     );
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final topic = request.topic.trim();
     final link = request.link.trim();
     final scanner = request.scanner.trim();
     final visibility = _normalizeAnnouncementVisibility(request.visibility);
@@ -205,6 +206,7 @@ class FirestoreService {
             actorUid: normalizedActorUid,
             clubId: clubId,
             clubName: clubName,
+            topic: topic,
             message: message,
             link: link,
             scanner: scanner,
@@ -236,6 +238,7 @@ class FirestoreService {
       fieldName: 'clubName',
     );
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final topic = request.topic.trim();
     final link = request.link.trim();
     final scanner = request.scanner.trim();
     final visibility = _normalizeAnnouncementVisibility(request.visibility);
@@ -255,6 +258,7 @@ class FirestoreService {
             actorUid: normalizedActorUid,
             clubId: clubId,
             clubName: clubName,
+            topic: topic,
             message: message,
             link: link,
             scanner: scanner,
@@ -1156,6 +1160,7 @@ class FirestoreService {
     required String actorUid,
     required String clubId,
     required String clubName,
+    required String topic,
     required String message,
     required String link,
     required String scanner,
@@ -1167,6 +1172,7 @@ class FirestoreService {
     return CreateAnnouncementRequest(
       clubId: clubId,
       clubName: clubName,
+      topic: topic,
       message: message,
       link: link,
       scanner: scanner,
@@ -1181,6 +1187,7 @@ class FirestoreService {
     required String actorUid,
     required String clubId,
     required String clubName,
+    required String topic,
     required String message,
     required String link,
     required String scanner,
@@ -1192,6 +1199,7 @@ class FirestoreService {
     return {
       'clubId': clubId,
       'clubName': clubName,
+      'topic': topic,
       'message': message,
       'link': link,
       'scanner': scanner,
