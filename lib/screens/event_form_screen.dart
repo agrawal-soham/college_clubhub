@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +8,7 @@ import '../models/event_model.dart';
 import '../models/requests/create_event_request.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import 'interview_setup_screen.dart';
 
 class EventFormScreen extends StatefulWidget {
   const EventFormScreen({
@@ -44,6 +47,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
 
   late DateTime _selectedDateTime;
   late Color _selectedColor;
+  late EventType _selectedEventType;
   bool _isSaving = false;
   String? _errorText;
   bool _didScheduleUnauthorizedPop = false;
@@ -60,6 +64,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
     _selectedDateTime =
         existingEvent?.date ?? DateTime.now().add(const Duration(hours: 2));
     _selectedColor = existingEvent?.accentColor ?? _presetColors.first;
+    _selectedEventType = existingEvent?.type ?? EventType.general;
   }
 
   @override
@@ -125,6 +130,33 @@ class _EventFormScreenState extends State<EventFormScreen> {
       _errorText = null;
     });
 
+    // Refresh membership from Firestore to ensure the server-side
+    // isClubExecutive() check won't reject the write due to stale cache.
+    final memberships = context.read<UserMembershipProvider>();
+    try {
+      await memberships.refresh();
+    } catch (e) {
+      log(
+        'Membership refresh failed before event save',
+        error: e,
+        name: 'EventFormScreen',
+      );
+      // Continue anyway — the server will reject if truly unauthorized.
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    if (!memberships.isExecutive(widget.clubId)) {
+      setState(() {
+        _isSaving = false;
+        _errorText =
+            'You no longer have executive permissions for this club.';
+      });
+      return;
+    }
+
     final request = CreateEventRequest(
       title: _titleController.text.trim(),
       clubId: widget.clubId,
@@ -134,6 +166,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
       description: _descriptionController.text.trim(),
       tag: widget.existingEvent?.tag ?? 'Others',
       accentColorValue: _selectedColor.value,
+      type: _selectedEventType,
     );
 
     try {
@@ -155,11 +188,19 @@ class _EventFormScreenState extends State<EventFormScreen> {
       }
 
       Navigator.pop(context, widget.isEditMode ? 'updated' : 'created');
-    } catch (_) {
+    } catch (e, st) {
+      log(
+        widget.isEditMode
+            ? 'Failed to update event'
+            : 'Failed to create event',
+        error: e,
+        stackTrace: st,
+        name: 'EventFormScreen',
+      );
       setState(() {
         _errorText = widget.isEditMode
-            ? 'Could not update the event.'
-            : 'Could not create the event.';
+            ? 'Could not update the event: $e'
+            : 'Could not create the event: $e';
       });
     } finally {
       if (mounted) {
@@ -221,8 +262,14 @@ class _EventFormScreenState extends State<EventFormScreen> {
       }
 
       Navigator.pop(context, 'deleted');
-    } catch (_) {
-      setState(() => _errorText = 'Could not delete the event.');
+    } catch (e, st) {
+      log(
+        'Failed to delete event',
+        error: e,
+        stackTrace: st,
+        name: 'EventFormScreen',
+      );
+      setState(() => _errorText = 'Could not delete the event: $e');
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -420,6 +467,120 @@ class _EventFormScreenState extends State<EventFormScreen> {
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: 18),
+                _buildLabel('EVENT TYPE'),
+                const SizedBox(height: 10),
+                Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F1F1F),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: _isSaving
+                              ? null
+                              : () => setState(() =>
+                                  _selectedEventType = EventType.general),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: _selectedEventType == EventType.general
+                                  ? const Color(0xFFD4A017).withOpacity(0.15)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'General',
+                                style: TextStyle(
+                                  color: _selectedEventType == EventType.general
+                                      ? const Color(0xFFD4A017)
+                                      : Colors.white54,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: _isSaving
+                              ? null
+                              : () => setState(() =>
+                                  _selectedEventType = EventType.interview),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: _selectedEventType == EventType.interview
+                                  ? const Color(0xFF1A2A6B).withOpacity(0.3)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Interview',
+                                style: TextStyle(
+                                  color: _selectedEventType == EventType.interview
+                                      ? const Color(0xFF64B5F6)
+                                      : Colors.white54,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_selectedEventType == EventType.interview) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _isSaving
+                          ? null
+                          : () {
+                              // For new events, save first then configure.
+                              // For existing, navigate directly.
+                              if (widget.isEditMode) {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => InterviewSetupScreen(
+                                      eventId: widget.existingEvent!.id,
+                                      clubId: widget.clubId,
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Create the event first, then configure the interview.',
+                                    ),
+                                    backgroundColor: Color(0xFFFFA726),
+                                  ),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.settings, size: 18),
+                      label: const Text('CONFIGURE INTERVIEW →'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF64B5F6),
+                        side: const BorderSide(color: Color(0xFF64B5F6)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (_errorText != null) ...[
                   const SizedBox(height: 18),
                   Text(

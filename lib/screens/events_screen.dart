@@ -10,6 +10,7 @@ import '../utils/app_formatters.dart';
 import '../utils/theme.dart';
 import 'event_form_screen.dart';
 import 'event_detail_screen.dart';
+import 'interview_detail_screen.dart';
 import '../widgets/glass_card.dart';
 
 class EventsScreen extends StatefulWidget {
@@ -434,12 +435,16 @@ class _EventsScreenState extends State<EventsScreen> {
     final isLight = context.isLightMode;
     return GestureDetector(
       onTap: () {
+        final targetScreen = event.type == EventType.interview
+            ? InterviewDetailScreen(event: event)
+            : EventDetailScreen(event: event);
+
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
               value: context.read<UserMembershipProvider>(),
-              child: EventDetailScreen(event: event),
+              child: targetScreen,
             ),
           ),
         );
@@ -505,6 +510,26 @@ class _EventsScreenState extends State<EventsScreen> {
                               ),
                             ),
                           ),
+                          if (event.type == EventType.interview) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1A2A6B).withOpacity(0.3),
+                                border: Border.all(
+                                  color: const Color(0xFF64B5F6),
+                                ),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Text(
+                                'Interview',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Color(0xFF64B5F6),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],

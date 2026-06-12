@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/event_model.dart';
 import '../utils/app_formatters.dart';
+import 'interview_detail_screen.dart';
 
 class EventDetailScreen extends StatefulWidget {
   final Event event;
@@ -172,6 +173,35 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
             ),
             const SizedBox(height: 32),
+
+            // Interview button — only for interview-type events
+            if (_event.type == EventType.interview) ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            InterviewDetailScreen(event: _event),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.assignment),
+                  label: const Text('VIEW INTERVIEW DETAILS'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1A2A6B),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
           ],
         ),
       ),

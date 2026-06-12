@@ -18,6 +18,7 @@ import '../utils/theme.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_background.dart';
+import '../widgets/interview_live_banner.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
@@ -250,7 +251,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      body: NeonBackground(child: _buildBody()),
+      body: NeonBackground(
+        child: Stack(
+          children: [
+            _buildBody(),
+            const InterviewLiveBanner(),
+          ],
+        ),
+      ),
     );
   }
 

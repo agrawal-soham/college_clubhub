@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../event_model.dart';
 
 class CreateEventRequest {
   final String title;
@@ -9,6 +10,9 @@ class CreateEventRequest {
   final String description;
   final String tag;
   final int accentColorValue;
+  final EventType type;
+  final EventStatus status;
+  final String? bannerUrl;
 
   const CreateEventRequest({
     required this.title,
@@ -19,6 +23,9 @@ class CreateEventRequest {
     required this.description,
     required this.tag,
     required this.accentColorValue,
+    this.type = EventType.general,
+    this.status = EventStatus.upcoming,
+    this.bannerUrl,
   });
 
   Map<String, dynamic> toFirestore(String actorUid) {
@@ -31,6 +38,9 @@ class CreateEventRequest {
       'description': description.trim(),
       'tag': tag.trim(),
       'accentColor': accentColorValue,
+      'type': type.name,
+      'status': status.name,
+      if (bannerUrl != null) 'bannerUrl': bannerUrl,
       'createdBy': actorUid.trim(),
       'createdAt': FieldValue.serverTimestamp(),
     };

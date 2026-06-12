@@ -12,6 +12,8 @@ import '../models/requests/create_club_request.dart';
 import '../models/requests/create_event_request.dart';
 import '../models/requests/join_club_request.dart';
 import '../models/user_model.dart';
+import '../models/interview_model.dart';
+import '../models/registration_model.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -106,6 +108,9 @@ class FirestoreService {
             description: description,
             tag: tag,
             accentColorValue: request.accentColorValue,
+            type: request.type,
+            status: request.status,
+            bannerUrl: request.bannerUrl,
           ),
         );
     return docRef.id;
@@ -161,6 +166,9 @@ class FirestoreService {
             description: description,
             tag: tag,
             accentColorValue: request.accentColorValue,
+            type: request.type,
+            status: request.status,
+            bannerUrl: request.bannerUrl,
           ),
         );
   }
@@ -170,8 +178,298 @@ class FirestoreService {
       eventId,
       fieldName: 'eventId',
     );
-    await _db.collection('events').doc(normalizedEventId).delete();
+    
+    // Also delete associated interview if it exists
+    final batch = _db.batch();
+    batch.delete(_db.collection('events').doc(normalizedEventId));
+    batch.delete(_db.collection('interviews').doc(normalizedEventId));
+    
+    // Note: In a real production app, we might also want to delete registrations, 
+    // but that could be many documents. Consider a Cloud Function or batch deletion.
+    
+    await batch.commit();
   }
+
+  Future<Event?> getEventById(String eventId) async {
+    final doc = await _db.collection('events').doc(eventId).get();
+    if (!doc.exists) return null;
+    return Event.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+  }
+
+  // --- Interview Methods ---
+
+  Future<void> upsertInterview(Interview interview) async {
+    await _db
+        .collection('interviews')
+        .doc(interview.id)
+        .set(interview.toFirestore(), SetOptions(merge: true));
+  }
+
+  Future<Interview?> getInterview(String eventId) async {
+    final doc = await _db.collection('interviews').doc(eventId).get();
+    if (doc.exists) {
+      return Interview.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+    }
+    return null;
+  }
+
+  Stream<Interview?> streamInterview(String eventId) {
+    return _db.collection('interviews').doc(eventId).snapshots().map((doc) {
+      if (!doc.exists) return null;
+      return Interview.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+    });
+  }
+
+  // --- Registration Methods ---
+
+  Future<void> registerForInterview({
+    required String interviewId,
+    required String candidateId,
+    required Map<String, dynamic> formData,
+    String? candidateName,
+    String? candidateEmail,
+  }) async {
+    final registrationId = '${interviewId}_$candidateId';
+    final registration = Registration(
+      id: registrationId,
+      interviewId: interviewId,
+      candidateId: candidateId,
+      formData: formData,
+      createdAt: DateTime.now(),
+      candidateName: candidateName,
+      candidateEmail: candidateEmail,
+    );
+
+    await _db
+        .collection('registrations')
+        .doc(registrationId)
+        .set(registration.toFirestore());
+  }
+
+  Future<void> updateRegistrationStatus({
+    required String registrationId,
+    required RegistrationStatus status,
+    String? panelId,
+  }) async {
+    final data = <String, dynamic>{
+      'status': status.name,
+    };
+    if (status == RegistrationStatus.called) {
+      data['calledAt'] = FieldValue.serverTimestamp();
+    }
+    if (panelId != null) {
+      data['panelId'] = panelId;
+    }
+
+    await _db.collection('registrations').doc(registrationId).update(data);
+  }
+
+  Stream<List<Registration>> streamRegistrations(String interviewId) {
+    return _db
+        .collection('registrations')
+        .where('interviewId', isEqualTo: interviewId)
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs
+          .map((doc) => Registration.fromFirestore(doc.data(), doc.id))
+          .toList();
+    });
+  }
+
+  Stream<Registration?> streamUserRegistration(String interviewId, String userId) {
+    final registrationId = '${interviewId}_$userId';
+    return _db
+        .collection('registrations')
+        .doc(registrationId)
+        .snapshots()
+        .map((doc) {
+      if (!doc.exists) return null;
+      return Registration.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+    });
+  }
+
+  Stream<List<Registration>> streamPanelRegistrations(
+    String interviewId,
+    String panelId,
+  ) {
+    return _db
+        .collection('registrations')
+        .where('interviewId', isEqualTo: interviewId)
+        .where('panelId', isEqualTo: panelId)
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs
+          .map((doc) => Registration.fromFirestore(doc.data(), doc.id))
+          .toList();
+      list.sort((a, b) => (a.slotNumber ?? 0).compareTo(b.slotNumber ?? 0));
+      return list;
+    });
+  }
+
+  Future<void> updateRegistrationSlot({
+    required String registrationId,
+    required String panelId,
+    required int slotNumber,
+    required DateTime scheduledTime,
+  }) async {
+    await _db.collection('registrations').doc(registrationId).update({
+      'panelId': panelId,
+      'slotNumber': slotNumber,
+      'scheduledTime': Timestamp.fromDate(scheduledTime),
+      'status': RegistrationStatus.scheduled.name,
+    });
+  }
+
+  /// Distributes candidates across panels using round-robin.
+  /// If [randomize] is true, shuffles the order first.
+  Future<void> assignCandidatesToPanels({
+    required String interviewId,
+    required List<String> panelIds,
+    required bool randomize,
+  }) async {
+    if (panelIds.isEmpty) return;
+
+    final snapshot = await _db
+        .collection('registrations')
+        .where('interviewId', isEqualTo: interviewId)
+        .get();
+
+    final registrations = snapshot.docs.toList();
+    if (randomize) {
+      registrations.shuffle();
+    }
+
+    final batch = _db.batch();
+    for (var i = 0; i < registrations.length; i++) {
+      final panelId = panelIds[i % panelIds.length];
+      batch.update(registrations[i].reference, {
+        'panelId': panelId,
+        'slotNumber': (i ~/ panelIds.length) + 1,
+        'status': RegistrationStatus.scheduled.name,
+      });
+    }
+    await batch.commit();
+  }
+
+  /// Computes scheduledTime for each candidate based on interview config.
+  Future<void> generateSchedule({
+    required String interviewId,
+    required Interview interview,
+  }) async {
+    final startTime = interview.interviewStartTime;
+    if (startTime == null) return;
+
+    for (final panel in interview.panels) {
+      final snapshot = await _db
+          .collection('registrations')
+          .where('interviewId', isEqualTo: interviewId)
+          .where('panelId', isEqualTo: panel.id)
+          .get();
+
+      final docs = snapshot.docs.toList()
+        ..sort((a, b) {
+          final slotA = (a.data()['slotNumber'] ?? 0) as int;
+          final slotB = (b.data()['slotNumber'] ?? 0) as int;
+          return slotA.compareTo(slotB);
+        });
+
+      final batch = _db.batch();
+      for (var i = 0; i < docs.length; i++) {
+        // Calculate how many breaks have occurred before this slot
+        final breaksBeforeThis = interview.breakAfterEveryNSlots > 0
+            ? i ~/ interview.breakAfterEveryNSlots
+            : 0;
+        final totalMinutes =
+            (i * interview.slotDurationMinutes) +
+            (breaksBeforeThis * interview.breakDurationMinutes);
+        final scheduledTime = startTime.add(Duration(minutes: totalMinutes));
+
+        batch.update(docs[i].reference, {
+          'scheduledTime': Timestamp.fromDate(scheduledTime),
+          'status': RegistrationStatus.scheduled.name,
+        });
+      }
+      await batch.commit();
+    }
+  }
+
+  /// Sets a candidate as the one currently being interviewed.
+  Future<void> callCandidate({
+    required String interviewId,
+    required String registrationId,
+    required String candidateId,
+    required String candidateName,
+    required String panelId,
+  }) async {
+    final batch = _db.batch();
+
+    // Update the interview doc with the current candidate
+    batch.update(_db.collection('interviews').doc(interviewId), {
+      'currentCandidateId': candidateId,
+      'currentCandidateName': candidateName,
+      'currentPanelId': panelId,
+    });
+
+    // Update the registration status
+    batch.update(_db.collection('registrations').doc(registrationId), {
+      'status': RegistrationStatus.called.name,
+      'calledAt': FieldValue.serverTimestamp(),
+    });
+
+    await batch.commit();
+  }
+
+  /// Marks the current candidate as done and clears live state.
+  Future<void> markCandidateDone({
+    required String interviewId,
+    required String registrationId,
+  }) async {
+    final batch = _db.batch();
+
+    batch.update(_db.collection('interviews').doc(interviewId), {
+      'currentCandidateId': null,
+      'currentCandidateName': null,
+      'currentPanelId': null,
+    });
+
+    batch.update(_db.collection('registrations').doc(registrationId), {
+      'status': RegistrationStatus.done.name,
+    });
+
+    await batch.commit();
+  }
+
+  /// Marks the current candidate as absent and clears live state.
+  Future<void> markCandidateAbsent({
+    required String interviewId,
+    required String registrationId,
+  }) async {
+    final batch = _db.batch();
+
+    batch.update(_db.collection('interviews').doc(interviewId), {
+      'currentCandidateId': null,
+      'currentCandidateName': null,
+      'currentPanelId': null,
+    });
+
+    batch.update(_db.collection('registrations').doc(registrationId), {
+      'status': RegistrationStatus.absent.name,
+    });
+
+    await batch.commit();
+  }
+
+  /// Updates the interview lifecycle status.
+  Future<void> updateInterviewStatus({
+    required String interviewId,
+    required String status,
+  }) async {
+    await _db.collection('interviews').doc(interviewId).update({
+      'status': status,
+    });
+  }
+
+  // --- Announcement Methods (Existing) ---
 
   Future<String> createAnnouncement({
     required String actorUid,
@@ -1142,6 +1440,9 @@ class FirestoreService {
     required String description,
     required String tag,
     required int accentColorValue,
+    required EventType type,
+    required EventStatus status,
+    String? bannerUrl,
   }) {
     return CreateEventRequest(
       title: title,
@@ -1152,6 +1453,9 @@ class FirestoreService {
       description: description,
       tag: tag,
       accentColorValue: accentColorValue,
+      type: type,
+      status: status,
+      bannerUrl: bannerUrl,
     ).toFirestore(actorUid);
   }
 
@@ -1165,6 +1469,9 @@ class FirestoreService {
     required String description,
     required String tag,
     required int accentColorValue,
+    required EventType type,
+    required EventStatus status,
+    String? bannerUrl,
   }) {
     return {
       'title': title,
@@ -1175,6 +1482,9 @@ class FirestoreService {
       'description': description,
       'tag': tag,
       'accentColor': accentColorValue,
+      'type': type.name,
+      'status': status.name,
+      if (bannerUrl != null) 'bannerUrl': bannerUrl,
       'updatedBy': actorUid,
       'updatedAt': FieldValue.serverTimestamp(),
     };

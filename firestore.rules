@@ -66,6 +66,13 @@ service cloud.firestore {
           membershipDoc(clubId, request.auth.uid).data.role == 'Executive';
     }
 
+    // Looks up the interview doc to find the clubId, then checks executive role.
+    function isInterviewClubExecutive(interviewId) {
+      let interviewDoc = get(/databases/$(database)/documents/interviews/$(interviewId));
+      return interviewDoc != null &&
+          isClubExecutive(interviewDoc.data.clubId);
+    }
+
     function isClubMember(clubId) {
       return isSignedIn() &&
           membershipExists(clubId, request.auth.uid) &&
@@ -124,6 +131,9 @@ service cloud.firestore {
             'description',
             'tag',
             'accentColor',
+            'type',
+            'status',
+            'bannerUrl',
             'createdBy',
             'createdAt',
           ]) &&
@@ -147,7 +157,11 @@ service cloud.firestore {
           request.resource.data.description is string &&
           request.resource.data.tag is string &&
           request.resource.data.accentColor is int &&
-          request.resource.data.createdBy is string;
+          request.resource.data.createdBy is string &&
+          (!request.resource.data.keys().hasAny(['type']) ||
+            request.resource.data.type is string) &&
+          (!request.resource.data.keys().hasAny(['status']) ||
+            request.resource.data.status is string);
     }
 
     function eventUpdateIsValid() {
@@ -160,6 +174,9 @@ service cloud.firestore {
             'description',
             'tag',
             'accentColor',
+            'type',
+            'status',
+            'bannerUrl',
             'createdBy',
             'createdAt',
             'updatedBy',
@@ -189,7 +206,11 @@ service cloud.firestore {
           request.resource.data.accentColor is int &&
           request.resource.data.createdBy == resource.data.createdBy &&
           request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedBy is string;
+          request.resource.data.updatedBy is string &&
+          (!request.resource.data.keys().hasAny(['type']) ||
+            request.resource.data.type is string) &&
+          (!request.resource.data.keys().hasAny(['status']) ||
+            request.resource.data.status is string);
     }
 
     function announcementCreateShapeIsValid() {
@@ -552,5 +573,37 @@ service cloud.firestore {
           isSignedIn() &&
           (isAdmin() || isClubExecutive(resource.data.clubId));
     }
+
+    // --- Interview collection ---
+    match /interviews/{interviewId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+          request.resource.data.clubId is string &&
+          isClubExecutive(request.resource.data.clubId);
+      allow update: if isSignedIn() &&
+          resource.data.clubId is string &&
+          (isAdmin() || isClubExecutive(resource.data.clubId));
+      allow delete: if isSignedIn() &&
+          (isAdmin() || isClubExecutive(resource.data.clubId));
+    }
+
+    // --- Registration collection ---
+    match /registrations/{registrationId} {
+      allow read: if isSignedIn();
+
+      // Candidates can register themselves
+      allow create: if isSignedIn() &&
+          request.resource.data.candidateId == request.auth.uid &&
+          request.resource.data.interviewId is string;
+
+      // Executives (of the interview's club) or admins can update status, slots, etc.
+      allow update: if isSignedIn() && (
+          isAdmin() ||
+          isInterviewClubExecutive(resource.data.interviewId)
+      );
+
+      allow delete: if isAdmin();
+    }
   }
 }
+

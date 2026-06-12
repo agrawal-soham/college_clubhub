@@ -20,6 +20,13 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   final ValueNotifier<int?> homeTabIndexNotifier = ValueNotifier<int?>(null);
+
+  /// Broadcast channel for the "currently interviewing" live banner.
+  /// Value is a map: { interviewId, candidateName, panelId, panelName, clubName }
+  /// or null when no one is being interviewed.
+  final ValueNotifier<Map<String, String>?> liveInterviewNotifier =
+      ValueNotifier<Map<String, String>?>(null);
+
   GlobalKey<NavigatorState>? _navigatorKey;
   String? _currentUid;
   bool _initialized = false;
@@ -125,21 +132,33 @@ class NotificationService {
   }
 
   Future<void> _saveToken(String uid, String token) async {
-    await _firestore.collection('users').doc(uid).set(
+    await _firestore.collection('users').doc(uid).update(
       {'fcmToken': token},
-      SetOptions(merge: true),
     );
   }
 
   Future<void> _handleForegroundMessage(RemoteMessage message) async {
     final notification = message.notification;
+    final data = message.data;
+
+    // Handle interview live data-only messages (no notification payload)
+    if (data['screen'] == 'interview_live') {
+      liveInterviewNotifier.value = {
+        'interviewId': data['interviewId'] ?? '',
+        'candidateName': data['candidateName'] ?? '',
+        'panelId': data['panelId'] ?? '',
+        'panelName': data['panelName'] ?? '',
+        'clubName': data['clubName'] ?? '',
+      };
+      return;
+    }
+
     if (notification == null) {
       return;
     }
 
     final title = notification.title ?? 'ClubHub Update';
     final body = notification.body ?? '';
-    final data = message.data;
 
     await _localNotifications.show(
       notification.hashCode,
@@ -155,7 +174,7 @@ class NotificationService {
         ),
         iOS: const DarwinNotificationDetails(presentAlert: true),
       ),
-      payload: '${data['screen'] ?? ''}|${data['clubId'] ?? ''}',
+      payload: '${data['screen'] ?? ''}|${data['clubId'] ?? data['interviewId'] ?? ''}',
     );
   }
 
@@ -263,6 +282,14 @@ class NotificationService {
           builder: (_) => _ClubSettingsLoader(clubId: clubId),
         ),
       );
+    }
+
+    // When a candidate taps an "interview call" notification, go to events tab.
+    // The InterviewDetailScreen is accessed from within the events list.
+    if (screen == 'interview_call' || screen == 'interview') {
+      homeTabIndexNotifier.value = 2;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
     }
   }
 }
