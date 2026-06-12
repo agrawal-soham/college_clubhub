@@ -251,6 +251,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+      floatingActionButton: _selectedIndex == 3 &&
+              context.watch<UserMembershipProvider>().roleByClubId.isNotEmpty
+          ? FloatingActionButton(
+              onPressed: _showAnnouncementClubPicker,
+              backgroundColor: isLight ? t.accent : const Color(0xFFD4A017),
+              child: const Icon(Icons.add, color: Colors.black),
+            )
+          : null,
       body: NeonBackground(
         child: Stack(
           children: [
@@ -365,51 +373,34 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
-                _buildHeader(),
-                const SizedBox(height: 20),
+                const Text(
+                  'NOTICES',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Text(
-                      'Notices',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
+                    Expanded(
+                      child: _buildNoticeSearchField(),
                     ),
-                    if (hasMemberships)
-                      TextButton.icon(
-                        onPressed: memberships.isLoading
-                            ? null
-                            : _showAnnouncementClubPicker,
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFD4A017),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                        ),
-                        icon: const Icon(Icons.add_circle_outline, size: 18),
-                        label: const Text('Create'),
-                      ),
+                    const SizedBox(width: 12),
+                    _buildNoticeSortDropdown(),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 16),
+                _buildNoticeFilterChips(),
+                const SizedBox(height: 8),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Text(
-                      _announcementsLastUpdatedAt == null
-                          ? 'Updated just now'
-                          : 'Updated ${formatRelativeTimeLong(_announcementsLastUpdatedAt!)}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withOpacity(0.45),
-                      ),
-                    ),
-                    const Spacer(),
                     Text(
                       '${filteredAnnouncements.length} shown',
                       style: TextStyle(
@@ -419,11 +410,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                _buildNoticeSearchField(),
                 const SizedBox(height: 12),
-                _buildNoticeControls(),
-                const SizedBox(height: 14),
                 _buildAnnouncementList(
                   filteredAnnouncements,
                   hasMemberships: hasMemberships,
@@ -720,7 +707,7 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 1.35,
+        childAspectRatio: 0.85, // ← matches club_screen
       ),
       itemCount: clubs.length,
       itemBuilder: (context, index) {
@@ -740,74 +727,50 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
               ),
             );
-
             if (result != null) {
               await _refreshHome();
             }
           },
-          child: GlassCard(
-            padding: const EdgeInsets.all(14),
-            borderRadius: 18,
-            backgroundGradient: club.cardGradient,
-            imageAssetPath: club.imageAssetPath,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isExecutive
-                            ? const Color(0xFFD4A017).withOpacity(0.2)
-                            : Colors.white.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        club.role,
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: isExecutive
-                              ? const Color(0xFFD4A017)
-                              : Colors.white.withOpacity(0.7),
-                        ),
-                      ),
+          child: Stack(
+            children: [
+              // ── Base card (image + name + members) ──
+              GlassCard(
+                padding: EdgeInsets.zero,
+                borderRadius: 16,
+                imageAssetPath: club.imageAssetPath,
+                clubName: club.name,
+                memberCount: club.memberCount,
+                child: const SizedBox.shrink(),
+              ),
+
+              // ── Role badge overlaid on top-left ──
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isExecutive
+                        ? const Color(0xFFD4A017).withOpacity(0.85)
+                        : Colors.black.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    club.role,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      color: isExecutive
+                          ? Colors.black
+                          : Colors.white.withOpacity(0.85),
                     ),
-                  ],
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Text(
-                        club.name,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${club.memberCount} members',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.white.withOpacity(0.45),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -973,7 +936,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: announcements.map((announcement) {
         final isExpanded = _expandedAnnouncementIds.contains(announcement.id);
         return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 12),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -988,7 +951,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 });
               },
               child: Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: isLight ? t.surface : const Color(0xFF1F1F1F),
                   borderRadius: BorderRadius.circular(16),
@@ -1003,35 +966,111 @@ class _HomeScreenState extends State<HomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Row(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-
-                              Expanded(
-                                child: Text(
-                                  announcement.clubName,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isLight ? t.primaryText : Colors.white,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isLight
+                                      ? t.inputBackground
+                                      : announcement.tagColor.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: isLight
+                                        ? t.border
+                                        : announcement.tagColor.withOpacity(0.3),
                                   ),
-                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                child: Text(
+                                  announcement.tag,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: isLight
+                                        ? t.primaryText
+                                        : announcement.tagColor.withOpacity(0.9),
+                                  ),
                                 ),
                               ),
+                              if (announcement.isClubMembersOnly)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFDF3D7).withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: const Color(0xFFD4A017).withOpacity(0.35),
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.lock_outline,
+                                        size: 11,
+                                        color: Color(0xFFD4A017),
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Members only',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFFD4A017),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (announcement.visibleUntil != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: announcement.isExpiringSoon
+                                        ? const Color(0xFFFEE2E2).withOpacity(0.15)
+                                        : (isLight
+                                            ? t.inputBackground
+                                            : Colors.white.withOpacity(0.06)),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: announcement.isExpiringSoon
+                                          ? const Color(0xFFFCA5A5).withOpacity(0.3)
+                                          : (isLight
+                                              ? t.border
+                                              : Colors.white.withOpacity(0.08)),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    formatExpiryHint(announcement.visibleUntil),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: announcement.isExpiringSoon
+                                          ? const Color(0xFFFCA5A5)
+                                          : (isLight
+                                              ? t.secondaryText
+                                              : Colors.white.withOpacity(0.72)),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              announcement.relativeTime,
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: isLight
-                                      ? t.secondaryText
-                                      : Colors.white.withOpacity(0.35)),
-                            ),
                             RoleGate(
                               clubId: announcement.clubId,
                               requiredRole: AccessRole.member,
@@ -1060,7 +1099,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
+                    if (announcement.topic.isNotEmpty) ...[
+                      Text(
+                        announcement.topic,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: isLight ? t.primaryText : Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
                     Text(
                       announcement.message,
                       style: TextStyle(
@@ -1079,26 +1129,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: isLight ? t.border : Colors.white.withOpacity(0.08),
                         height: 1,
                       ),
-                      const SizedBox(height: 12),
-                      // Text(
-                      //   announcement.visibleUntil == null
-                      //       ? 'Home feed visibility: no end date'
-                      //       : 'Home feed visibility: ${formatExpiryHint(announcement.visibleUntil)}',
-                      //   style: TextStyle(
-                      //     color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
-                      //     fontSize: 12,
-                      //   ),
-                      // ),
-                      // if (announcement.visibleUntil != null) ...[
-                      //   const SizedBox(height: 6),
-                      //   Text(
-                      //     'Ends on ${formatLongDate(announcement.visibleUntil!)} at ${formatTime(announcement.visibleUntil!)}',
-                      //     style: TextStyle(
-                      //       color: isLight ? t.secondaryText.withOpacity(0.7) : Colors.white.withOpacity(0.4),
-                      //       fontSize: 12,
-                      //     ),
-                      //   ),
-                      // ],
                       if (announcement.link.trim().isNotEmpty) ...[
                         const SizedBox(height: 12),
                         _buildAnnouncementAction(
@@ -1118,106 +1148,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ],
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isLight
-                                ? t.inputBackground
-                                : announcement.tagColor.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isLight
-                                  ? t.border
-                                  : announcement.tagColor.withOpacity(0.3),
-                            ),
-                          ),
-                          child: Text(
-                            announcement.tag,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: isLight
-                                  ? t.primaryText
-                                  : announcement.tagColor.withOpacity(0.9),
-                            ),
+                        Text(
+                          announcement.clubName.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
                           ),
                         ),
-                        if (announcement.isClubMembersOnly)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFDF3D7),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: isLight ? t.accent : const Color(0xFFD4A017).withOpacity(0.35),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.lock_outline,
-                                  size: 11,
-                                  color: const Color(0xFF8A6910),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Members only',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: const Color(0xFF8A6910),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        Text(
+                          formatLongDate(announcement.createdAt),
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
                           ),
-                        if (announcement.visibleUntil != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: announcement.isExpiringSoon
-                                  ? const Color(0xFFFEE2E2)
-                                  : (isLight
-                                      ? t.inputBackground
-                                      : Colors.white.withOpacity(0.06)),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: announcement.isExpiringSoon
-                                    ? const Color(0xFFFCA5A5)
-                                    : (isLight
-                                        ? t.border
-                                        : Colors.white.withOpacity(0.08)),
-                              ),
-                            ),
-                            child: Text(
-                              formatExpiryHint(announcement.visibleUntil),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: announcement.isExpiringSoon
-                                    ? const Color(0xFF991B1B)
-                                    : (isLight
-                                        ? t.secondaryText
-                                        : Colors.white.withOpacity(0.72)),
-                              ),
-                            ),
-                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -1542,86 +1491,89 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildNoticeControls() {
+  Widget _buildNoticeSortDropdown() {
     final t = context.appTokens;
     final isLight = context.isLightMode;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 38,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              _buildNoticeChip(
-                label: 'All',
-                isSelected: _selectedNoticeFilter == _NoticeFilter.all,
-                onTap: () => setState(() {
-                  _selectedNoticeFilter = _NoticeFilter.all;
-                }),
-              ),
-              _buildNoticeChip(
-                label: 'My clubs',
-                isSelected: _selectedNoticeFilter == _NoticeFilter.myClubs,
-                onTap: () => setState(() {
-                  _selectedNoticeFilter = _NoticeFilter.myClubs;
-                }),
-              ),
-              _buildNoticeChip(
-                label: 'Members only',
-                isSelected: _selectedNoticeFilter == _NoticeFilter.membersOnly,
-                onTap: () => setState(() {
-                  _selectedNoticeFilter = _NoticeFilter.membersOnly;
-                }),
-              ),
-              _buildNoticeChip(
-                label: 'Expiring soon',
-                isSelected: _selectedNoticeFilter == _NoticeFilter.expiringSoon,
-                onTap: () => setState(() {
-                  _selectedNoticeFilter = _NoticeFilter.expiringSoon;
-                }),
-              ),
-            ],
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: isLight ? t.surface : const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.06)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<_NoticeSort>(
+          value: _selectedNoticeSort,
+          dropdownColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+          iconEnabledColor: isLight ? t.accent : const Color(0xFFD4A017),
+          style: TextStyle(
+            color: isLight ? t.primaryText : Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(
-            color: isLight ? t.surface : const Color(0xFF1A1A1A),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.06)),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<_NoticeSort>(
-              value: _selectedNoticeSort,
-              dropdownColor: isLight ? t.surface : const Color(0xFF1A1A1A),
-              iconEnabledColor: isLight ? t.accent : const Color(0xFFD4A017),
-              style: TextStyle(color: isLight ? t.primaryText : Colors.white),
-              items: const [
-                DropdownMenuItem(
-                  value: _NoticeSort.newest,
-                  child: Text('Sort: Newest'),
-                ),
-                DropdownMenuItem(
-                  value: _NoticeSort.oldest,
-                  child: Text('Sort: Oldest'),
-                ),
-                DropdownMenuItem(
-                  value: _NoticeSort.expiringSoon,
-                  child: Text('Sort: Expiring soon'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value == null) {
-                  return;
-                }
-                setState(() => _selectedNoticeSort = value);
-              },
+          items: const [
+            DropdownMenuItem(
+              value: _NoticeSort.newest,
+              child: Text('Newest'),
             ),
-          ),
+            DropdownMenuItem(
+              value: _NoticeSort.oldest,
+              child: Text('Oldest'),
+            ),
+            DropdownMenuItem(
+              value: _NoticeSort.expiringSoon,
+              child: Text('Expiring'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value == null) {
+              return;
+            }
+            setState(() => _selectedNoticeSort = value);
+          },
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildNoticeFilterChips() {
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        children: [
+          _buildNoticeChip(
+            label: 'All',
+            isSelected: _selectedNoticeFilter == _NoticeFilter.all,
+            onTap: () => setState(() {
+              _selectedNoticeFilter = _NoticeFilter.all;
+            }),
+          ),
+          _buildNoticeChip(
+            label: 'My clubs',
+            isSelected: _selectedNoticeFilter == _NoticeFilter.myClubs,
+            onTap: () => setState(() {
+              _selectedNoticeFilter = _NoticeFilter.myClubs;
+            }),
+          ),
+          _buildNoticeChip(
+            label: 'Members only',
+            isSelected: _selectedNoticeFilter == _NoticeFilter.membersOnly,
+            onTap: () => setState(() {
+              _selectedNoticeFilter = _NoticeFilter.membersOnly;
+            }),
+          ),
+          _buildNoticeChip(
+            label: 'Expiring soon',
+            isSelected: _selectedNoticeFilter == _NoticeFilter.expiringSoon,
+            onTap: () => setState(() {
+              _selectedNoticeFilter = _NoticeFilter.expiringSoon;
+            }),
+          ),
+        ],
+      ),
     );
   }
 

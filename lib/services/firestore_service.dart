@@ -485,6 +485,7 @@ class FirestoreService {
       fieldName: 'clubName',
     );
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final topic = request.topic.trim();
     final link = request.link.trim();
     final scanner = request.scanner.trim();
     final visibility = _normalizeAnnouncementVisibility(request.visibility);
@@ -503,6 +504,7 @@ class FirestoreService {
             actorUid: normalizedActorUid,
             clubId: clubId,
             clubName: clubName,
+            topic: topic,
             message: message,
             link: link,
             scanner: scanner,
@@ -534,6 +536,7 @@ class FirestoreService {
       fieldName: 'clubName',
     );
     final message = _requireTrimmedValue(request.message, fieldName: 'message');
+    final topic = request.topic.trim();
     final link = request.link.trim();
     final scanner = request.scanner.trim();
     final visibility = _normalizeAnnouncementVisibility(request.visibility);
@@ -553,6 +556,7 @@ class FirestoreService {
             actorUid: normalizedActorUid,
             clubId: clubId,
             clubName: clubName,
+            topic: topic,
             message: message,
             link: link,
             scanner: scanner,
@@ -610,14 +614,6 @@ class FirestoreService {
       fieldName: 'location',
       maxLength: _maxVenueLength,
     );
-    _validateGradient(
-      request.cardGradientValues,
-      fieldName: 'cardGradientValues',
-    );
-    _validateGradient(
-      request.bannerGradientValues,
-      fieldName: 'bannerGradientValues',
-    );
 
     final docRef = await _db
         .collection('clubs')
@@ -631,8 +627,6 @@ class FirestoreService {
             founded: founded,
             faculty: faculty,
             location: location,
-            cardGradientValues: request.cardGradientValues,
-            bannerGradientValues: request.bannerGradientValues,
           ),
         );
     return docRef.id;
@@ -675,14 +669,6 @@ class FirestoreService {
       fieldName: 'location',
       maxLength: _maxVenueLength,
     );
-    _validateGradient(
-      request.cardGradientValues,
-      fieldName: 'cardGradientValues',
-    );
-    _validateGradient(
-      request.bannerGradientValues,
-      fieldName: 'bannerGradientValues',
-    );
 
     await _db
         .collection('clubs')
@@ -697,8 +683,6 @@ class FirestoreService {
             founded: founded,
             faculty: faculty,
             location: location,
-            cardGradientValues: request.cardGradientValues,
-            bannerGradientValues: request.bannerGradientValues,
           ),
         );
   }
@@ -1378,15 +1362,7 @@ class FirestoreService {
     }
   }
 
-  void _validateGradient(List<int> values, {required String fieldName}) {
-    if (values.length < 2) {
-      throw ArgumentError.value(
-        values,
-        fieldName,
-        '$fieldName must contain at least two colors.',
-      );
-    }
-  }
+
 
   String _normalizeAnnouncementVisibility(String rawVisibility) {
     final normalized = _requireTrimmedValue(
@@ -1494,6 +1470,7 @@ class FirestoreService {
     required String actorUid,
     required String clubId,
     required String clubName,
+    required String topic,
     required String message,
     required String link,
     required String scanner,
@@ -1505,6 +1482,7 @@ class FirestoreService {
     return CreateAnnouncementRequest(
       clubId: clubId,
       clubName: clubName,
+      topic: topic,
       message: message,
       link: link,
       scanner: scanner,
@@ -1519,6 +1497,7 @@ class FirestoreService {
     required String actorUid,
     required String clubId,
     required String clubName,
+    required String topic,
     required String message,
     required String link,
     required String scanner,
@@ -1530,6 +1509,7 @@ class FirestoreService {
     return {
       'clubId': clubId,
       'clubName': clubName,
+      'topic': topic,
       'message': message,
       'link': link,
       'scanner': scanner,
@@ -1554,8 +1534,6 @@ class FirestoreService {
     required String founded,
     required String faculty,
     required String location,
-    required List<int> cardGradientValues,
-    required List<int> bannerGradientValues,
   }) {
     return CreateClubRequest(
       name: name,
@@ -1565,8 +1543,6 @@ class FirestoreService {
       founded: founded,
       faculty: faculty,
       location: location,
-      cardGradientValues: cardGradientValues,
-      bannerGradientValues: bannerGradientValues,
     ).toFirestore(actorUid);
   }
 
@@ -1579,8 +1555,6 @@ class FirestoreService {
     required String founded,
     required String faculty,
     required String location,
-    required List<int> cardGradientValues,
-    required List<int> bannerGradientValues,
   }) {
     return {
       'name': name,
@@ -1590,8 +1564,6 @@ class FirestoreService {
       'founded': founded,
       'faculty': faculty,
       'location': location,
-      'cardGradient': List<int>.from(cardGradientValues),
-      'bannerGradient': List<int>.from(bannerGradientValues),
       'updatedBy': actorUid,
       'updatedAt': FieldValue.serverTimestamp(),
     };

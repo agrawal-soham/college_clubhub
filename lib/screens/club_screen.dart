@@ -19,11 +19,24 @@ class ClubScreen extends StatefulWidget {
 class _ClubScreenState extends State<ClubScreen> {
   final FirestoreService _firestoreService = FirestoreService();
   late Future<List<Club>> _clubsFuture;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _clubsFuture = _firestoreService.getAllClubs();
+    _searchController.addListener(() {
+      setState(() {
+        _searchQuery = _searchController.text.trim().toLowerCase();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _refreshClubs() async {
@@ -72,6 +85,13 @@ class _ClubScreenState extends State<ClubScreen> {
     final isLight = context.isLightMode;
     return Scaffold(
       backgroundColor: Colors.transparent,
+      floatingActionButton: context.watch<UserMembershipProvider>().isAppAdmin
+          ? FloatingActionButton(
+              onPressed: _openClubForm,
+              backgroundColor: isLight ? t.accent : const Color(0xFFD4A017),
+              child: const Icon(Icons.add, color: Colors.black),
+            )
+          : null,
       body: SafeArea(
         child: FutureBuilder<List<Club>>(
           future: _clubsFuture,
@@ -139,29 +159,44 @@ class _ClubScreenState extends State<ClubScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  if (context.watch<UserMembershipProvider>().isAppAdmin)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: _openClubForm,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: isLight ? t.primaryText : Colors.white,
-                          side: BorderSide(
-                            color: isLight
-                                ? t.border
-                                : const Color(0xFFD4A017).withOpacity(0.5),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
+                  TextField(
+                    controller: _searchController,
+                    style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+                    decoration: InputDecoration(
+                      hintText: 'Search clubs...',
+                      hintStyle: TextStyle(
+                        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search,
+                        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                      ),
+                      filled: true,
+                      fillColor: isLight
+                          ? t.inputBackground
+                          : const Color(0xFF1A1A1A),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isLight ? t.border : Colors.white.withOpacity(0.1),
                         ),
-                        icon: const Icon(Icons.add_business_outlined, size: 18),
-                        label: const Text('CREATE CLUB'),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isLight ? t.border : Colors.white.withOpacity(0.1),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isLight ? t.accent : const Color(0xFFD4A017),
+                        ),
                       ),
                     ),
+                  ),
                   const SizedBox(height: 18),
-                  if (clubs.isEmpty)
+                  if (grouped.isEmpty)
                     _buildEmptyState()
                   else
                     ...grouped.entries.map(
@@ -179,6 +214,9 @@ class _ClubScreenState extends State<ClubScreen> {
   Map<String, List<Club>> _groupByCategory(List<Club> clubs) {
     final grouped = <String, List<Club>>{};
     for (final club in clubs) {
+      if (_searchQuery.isNotEmpty && !club.name.toLowerCase().contains(_searchQuery)) {
+        continue;
+      }
       grouped.putIfAbsent(club.category, () => <Club>[]).add(club);
     }
     for (final entry in grouped.values) {
@@ -202,7 +240,7 @@ class _ClubScreenState extends State<ClubScreen> {
               width: 4,
               height: 20,
               decoration: BoxDecoration(
-                color: clubs.first.cardGradient.last,
+                color: isLight ? t.accent : const Color(0xFFD4A017),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -233,7 +271,7 @@ class _ClubScreenState extends State<ClubScreen> {
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.3,
+            childAspectRatio: 0.85,
           ),
           itemCount: clubs.length,
           itemBuilder: (context, index) => _buildClubCard(clubs[index]),
@@ -277,63 +315,10 @@ class _ClubScreenState extends State<ClubScreen> {
       child: GlassCard(
         padding: const EdgeInsets.all(14),
         borderRadius: 18,
-        backgroundGradient: club.cardGradient,
+        clubName: club.name,           // ← ADD
+        memberCount: club.memberCount,
         imageAssetPath: club.imageAssetPath,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isLight ? t.inputBackground : Colors.white.withOpacity(0.08),
-                    border: isLight ? Border.all(color: t.border) : null,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    club.category,
-                    style: TextStyle(
-                      fontSize: 8,
-                      color: isLight ? t.primaryText : Colors.white.withOpacity(0.7),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    club.name,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: isLight ? t.primaryText : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    '${club.memberCount} members',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        child: const SizedBox.shrink(),
       ),
     );
   }

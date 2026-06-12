@@ -7,8 +7,9 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry? padding;
   final double borderRadius;
   final VoidCallback? onTap;
-  final List<Color>? backgroundGradient;
   final String? imageAssetPath;
+  final String? clubName;
+  final int? memberCount; // ← ADD
 
   const GlassCard({
     super.key,
@@ -16,111 +17,129 @@ class GlassCard extends StatelessWidget {
     this.padding,
     this.borderRadius = 16.0,
     this.onTap,
-    this.backgroundGradient,
     this.imageAssetPath,
+    this.clubName,
+    this.memberCount, // ← ADD
   });
 
   @override
   Widget build(BuildContext context) {
     final t = context.appTokens;
     final isLight = context.isLightMode;
-    Widget cardContent = Container(
-      decoration: BoxDecoration(
+
+    Widget cardContent;
+
+    if (imageAssetPath != null) {
+      // ── Image card layout (club cards with image + info strip) ──
+      cardContent = ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: isLight ? t.border : Colors.white.withOpacity(0.15),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isLight
-                ? const Color(0xFF1E3A5F).withOpacity(0.08)
-                : Colors.black.withOpacity(0.2),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: Stack(
-          fit: StackFit.passthrough,
-          children: [
-            // 1. Base Gradient
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: backgroundGradient != null
-                      ? LinearGradient(
-                          colors: backgroundGradient!,
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        )
-                      : LinearGradient(
-                          colors: [
-                            isLight
-                                ? t.surface
-                                : Colors.white.withOpacity(0.08),
-                            isLight
-                                ? t.surface
-                                : Colors.white.withOpacity(0.03),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                ),
-              ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isLight ? t.surface : const Color(0xFF1C1C1C),
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(
+              color: isLight ? t.border : Colors.white.withOpacity(0.08),
+              width: 1,
             ),
-
-            // 2. Image overlay
-            if (imageAssetPath != null)
-              Positioned.fill(
-                child: Opacity(
-                  opacity: 0.35, // Blend image with base gradient
-                  child: Image.asset(imageAssetPath!, fit: BoxFit.cover),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.4),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // ── Top: full-bleed image ──────────────────────────
+              Expanded(
+                child: Image.asset(
+                  imageAssetPath!,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
                 ),
               ),
-
-            // 3. Dark gradient at bottom for text readability
-            if (imageAssetPath != null)
-              Positioned.fill(
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withOpacity(0.9),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.4, 1.0],
-                    ),
-                  ),
+              // ── Bottom: info strip ────────────────────────────
+              Container(
+                height: 58,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                color: isLight ? t.surface : const Color(0xFF1C1C1C),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (clubName != null)
+                      Text(
+                        clubName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                          color: isLight ? t.primaryText : Colors.white,
+                        ),
+                      ),
+                    if (memberCount != null) ...[
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.people_alt_outlined,
+                            size: 10,
+                            color: isLight
+                                ? t.secondaryText
+                                : Colors.white.withOpacity(0.35),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$memberCount members',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w400,
+                              color: isLight
+                                  ? t.secondaryText
+                                  : Colors.white.withOpacity(0.4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
               ),
-
-            // 4. Actual Content
-            Padding(
-              padding: padding ?? const EdgeInsets.all(16.0),
-              child: child,
+            ],
+          ),
+        ),
+      );
+    } else {
+      // ── Simple card layout (event cards, notice cards, etc.) ──
+      cardContent = Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: isLight ? t.surface : const Color(0xFF1C1C1C),
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: Border.all(
+            color: isLight ? t.border : Colors.white.withOpacity(0.08),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.4),
+              blurRadius: 12,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
-      ),
-    );
-
-    Widget glassContent = ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: cardContent,
-      ),
-    );
-
-    if (onTap != null) {
-      return GestureDetector(onTap: onTap, child: glassContent);
+        child: child,
+      );
     }
 
-    return glassContent;
+    if (onTap != null) {
+      return GestureDetector(onTap: onTap, child: cardContent);
+    }
+
+    return cardContent;
   }
 }

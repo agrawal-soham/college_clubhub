@@ -59,10 +59,12 @@ class UserMembershipProvider extends ChangeNotifier {
       final results = await Future.wait<dynamic>([
         _membershipService.fetchMembershipsForUser(userId),
         _firestoreService.getUser(userId),
+        _fetchPendingRequestClubIds().catchError((_) => const <String>{}),
       ]);
 
       final memberships = results[0] as List<MembershipModel>;
       final user = results[1] as UserModel?;
+      final pendingClubIds = results[2] as Set<String>;
       final oldRoles = Map<String, String>.from(_roleByClubId);
 
       _roleByClubId
@@ -76,21 +78,15 @@ class UserMembershipProvider extends ChangeNotifier {
       _hasLoaded = true;
 
       if (!kIsWeb && defaultTargetPlatform != TargetPlatform.windows) {
-        try {
-          await NotificationService.instance.syncTopics(oldRoles, _roleByClubId);
-        } catch (_) {
-          // Ignore notification topic sync failures to avoid blocking membership refresh.
-        }
+        // Run FCM topic synchronization in the background to avoid blocking the UI / membership loading.
+        NotificationService.instance
+            .syncTopics(oldRoles, _roleByClubId)
+            .catchError((_) {});
       }
 
-      try {
-        final pendingClubIds = await _fetchPendingRequestClubIds();
-        _pendingClubIds
-          ..clear()
-          ..addAll(pendingClubIds);
-      } catch (_) {
-        _pendingClubIds.clear();
-      }
+      _pendingClubIds
+        ..clear()
+        ..addAll(pendingClubIds);
     } finally {
       _isLoading = false;
       notifyListeners();
