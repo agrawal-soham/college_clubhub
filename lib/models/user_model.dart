@@ -5,6 +5,7 @@ class UserModel {
   final String avatarUrl;
   final bool isAdmin;
   final String gender;
+  final String? sessionId;
 
   UserModel({
     required this.uid,
@@ -13,6 +14,7 @@ class UserModel {
     required this.avatarUrl,
     this.isAdmin = false,
     this.gender = 'male',
+    this.sessionId,
   });
 
   factory UserModel.fromFirestore(Map<String, dynamic> data, String uid) {
@@ -23,6 +25,7 @@ class UserModel {
       avatarUrl: data['avatarUrl'] ?? '',
       isAdmin: data['isAdmin'] == true,
       gender: (data['gender']?.toString().trim().toLowerCase() ?? 'male'),
+      sessionId: data['sessionId']?.toString(),
     );
   }
 
@@ -33,6 +36,7 @@ class UserModel {
       'avatarUrl': avatarUrl,
       'isAdmin': isAdmin,
       'gender': gender,
+      if (sessionId != null) 'sessionId': sessionId,
     };
   }
 
@@ -43,6 +47,7 @@ class UserModel {
     String? avatarUrl,
     bool? isAdmin,
     String? gender,
+    String? sessionId,
   }) {
     return UserModel(
       uid: uid ?? this.uid,
@@ -51,6 +56,7 @@ class UserModel {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       isAdmin: isAdmin ?? this.isAdmin,
       gender: gender ?? this.gender,
+      sessionId: sessionId ?? this.sessionId,
     );
   }
 }

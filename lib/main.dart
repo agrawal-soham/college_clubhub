@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
 import 'providers/theme_provider.dart';
 import 'providers/user_membership_provider.dart';
@@ -82,40 +84,157 @@ class AuthGate extends StatelessWidget {
             return const VerifyEmailScreen();
           }
 
-          return FutureBuilder<UserModel?>(
-            future: context.read<FirestoreService>().getUser(user.uid),
-            builder: (context, profileSnapshot) {
-              final profile = profileSnapshot.data;
-              if (profileSnapshot.hasData || profileSnapshot.connectionState == ConnectionState.done) {
-                context.read<ThemeController>().setGender(
-                  profile?.gender ?? 'male',
-                  persist: false,
-                );
-                Future.microtask(() => NotificationService.instance.init(user.uid));
-              }
-
-              if (profileSnapshot.connectionState == ConnectionState.waiting) {
-                return const Scaffold(
-                  backgroundColor: Color(0xFF0D0D0D),
-                  body: Center(
-                    child: CircularProgressIndicator(color: Color(0xFFD4A017)),
-                  ),
-                );
-              }
-
-              return ChangeNotifierProvider<UserMembershipProvider>(
-                create: (context) => UserMembershipProvider(
-                  userId: user.uid,
-                  membershipService: context.read<MembershipService>(),
-                  firestoreService: context.read<FirestoreService>(),
-                )..refresh(),
-                child: const HomeScreen(),
-              );
-            },
-          );
+          return SessionGate(user: user);
         }
 
         return const LoginScreen();
+      },
+    );
+  }
+}
+
+class SessionGate extends StatefulWidget {
+  final User user;
+  const SessionGate({super.key, required this.user});
+
+  @override
+  State<SessionGate> createState() => _SessionGateState();
+}
+
+class _SessionGateState extends State<SessionGate> {
+  String? _localSessionId;
+  bool _loadingSession = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLocalSession();
+  }
+
+  Future<void> _loadLocalSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          _localSessionId = prefs.getString('session_id');
+          _loadingSession = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loadingSession = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _initializeSession(UserModel profile) async {
+    final firestoreService = context.read<FirestoreService>();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (profile.sessionId != null && profile.sessionId!.isNotEmpty) {
+        await prefs.setString('session_id', profile.sessionId!);
+        if (mounted) {
+          setState(() {
+            _localSessionId = profile.sessionId;
+          });
+        }
+      } else {
+        final newSessionId = '${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1000)}';
+        await prefs.setString('session_id', newSessionId);
+        await firestoreService.saveUser(profile.copyWith(sessionId: newSessionId));
+        if (mounted) {
+          setState(() {
+            _localSessionId = newSessionId;
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleMultipleDevicesLogout(AuthService authService) async {
+    await authService.signOut();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('You have been logged out because this account was logged in on another device.'),
+        backgroundColor: Color(0xFF8B1A1A),
+        duration: Duration(seconds: 5),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loadingSession) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0D0D0D),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+        ),
+      );
+    }
+
+    final firestoreService = context.read<FirestoreService>();
+    final authService = context.read<AuthService>();
+
+    return StreamBuilder<UserModel?>(
+      stream: firestoreService.streamUser(widget.user.uid),
+      builder: (context, profileSnapshot) {
+        final profile = profileSnapshot.data;
+
+        if (profileSnapshot.connectionState == ConnectionState.waiting && profile == null) {
+          return const Scaffold(
+            backgroundColor: Color(0xFF0D0D0D),
+            body: Center(
+              child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+            ),
+          );
+        }
+
+        if (profile != null) {
+          if (_localSessionId == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _initializeSession(profile);
+            });
+            return const Scaffold(
+              backgroundColor: Color(0xFF0D0D0D),
+              body: Center(
+                child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+              ),
+            );
+          }
+
+          if (profile.sessionId != null && profile.sessionId != _localSessionId) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _handleMultipleDevicesLogout(authService);
+            });
+            return const Scaffold(
+              backgroundColor: Color(0xFF0D0D0D),
+              body: Center(
+                child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+              ),
+            );
+          }
+        }
+
+        if (profileSnapshot.hasData) {
+          context.read<ThemeController>().setGender(
+            profile?.gender ?? 'male',
+            persist: false,
+          );
+          Future.microtask(() => NotificationService.instance.init(widget.user.uid));
+        }
+
+        return ChangeNotifierProvider<UserMembershipProvider>(
+          create: (context) => UserMembershipProvider(
+            userId: widget.user.uid,
+            membershipService: context.read<MembershipService>(),
+            firestoreService: context.read<FirestoreService>(),
+          )..refresh(),
+          child: const HomeScreen(),
+        );
       },
     );
   }

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'notification_service.dart';
 
@@ -41,6 +43,10 @@ class AuthService {
 
       // Create user doc in Firestore (don't block sign-up success)
       try {
+        final sessionId = '${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1000)}';
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('session_id', sessionId);
+
         await _db
             .collection('users')
             .doc(user!.uid)
@@ -53,6 +59,7 @@ class AuthService {
                   ? 'male'
                   : 'female',
               'joinedAt': FieldValue.serverTimestamp(),
+              'sessionId': sessionId,
             })
             .timeout(_writeTimeout);
         return AuthResult(user: user);
@@ -110,6 +117,8 @@ class AuthService {
         fallbackGender: 'male',
       );
 
+      await _updateSession(user.uid);
+
       return AuthResult(user: user);
     } on FirebaseAuthException catch (e) {
       return AuthResult(error: _mapAuthError(e.code));
@@ -131,6 +140,10 @@ class AuthService {
         await _auth.signOut();
         return const AuthResult(error: 'Verify your email first');
       }
+
+      if (result.user != null) {
+        await _updateSession(result.user!.uid);
+      }
       
       return AuthResult(user: result.user);
     } on FirebaseAuthException catch (e) {
@@ -142,9 +155,22 @@ class AuthService {
     }
   }
 
+  Future<void> _updateSession(String uid) async {
+    final sessionId = '${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1000)}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('session_id', sessionId);
+    await _db.collection('users').doc(uid).update({
+      'sessionId': sessionId,
+    }).timeout(_writeTimeout);
+  }
+
   // Sign Out
   Future<void> signOut() async {
     await NotificationService.instance.signOut();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('session_id');
+    } catch (_) {}
     await _auth.signOut();
     await _googleSignIn.signOut();
   }
