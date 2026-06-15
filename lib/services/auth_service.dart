@@ -155,6 +155,20 @@ class AuthService {
     }
   }
 
+  // Send Password Reset Email
+  Future<AuthResult> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email).timeout(_authTimeout);
+      return const AuthResult(user: null);
+    } on FirebaseAuthException catch (e) {
+      return AuthResult(error: _mapAuthError(e.code));
+    } on TimeoutException {
+      return const AuthResult(error: 'Request timed out. Try again.');
+    } catch (e) {
+      return AuthResult(error: 'Password reset failed: $e');
+    }
+  }
+
   Future<void> _updateSession(String uid) async {
     final sessionId = '${DateTime.now().microsecondsSinceEpoch}_${Random().nextInt(1000)}';
     final prefs = await SharedPreferences.getInstance();
