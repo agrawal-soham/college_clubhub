@@ -25,11 +25,7 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       TextEditingController();
 
   // Registration config
-  String _registrationType = 'inApp';
   DateTime _deadline = DateTime.now().add(const Duration(days: 7));
-
-  // Form fields
-  final List<_EditableFormField> _formFields = [];
 
   // Panels
   final List<_EditablePanel> _panels = [
@@ -54,7 +50,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     super.initState();
     final existing = widget.existingInterview;
     if (existing != null) {
-      _registrationType = existing.registrationType;
       _googleFormUrlController.text = existing.googleFormUrl ?? '';
       _deadline = existing.deadline;
       _slotDurationMinutes = existing.slotDurationMinutes;
@@ -62,17 +57,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       _breakAfterEveryNSlots = existing.breakAfterEveryNSlots;
       _interviewStartTime =
           existing.interviewStartTime ?? _interviewStartTime;
-
-      _formFields.clear();
-      for (final f in existing.formFields) {
-        _formFields.add(_EditableFormField(
-          labelController: TextEditingController(text: f.label),
-          type: f.type,
-          optionsController:
-              TextEditingController(text: f.options?.join(', ') ?? ''),
-          required: f.required,
-        ));
-      }
 
       _panels.clear();
       for (final p in existing.panels) {
@@ -95,10 +79,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   @override
   void dispose() {
     _googleFormUrlController.dispose();
-    for (final f in _formFields) {
-      f.labelController.dispose();
-      f.optionsController.dispose();
-    }
     for (final p in _panels) {
       p.nameController.dispose();
       p.roomController.dispose();
@@ -125,39 +105,9 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
               // Section 1: Registration Setup
               _sectionTitle('Registration Setup'),
               const SizedBox(height: 14),
-              _buildRegistrationTypeSelector(),
-              const SizedBox(height: 14),
-              if (_registrationType == 'googleForm' ||
-                  _registrationType == 'both')
-                _buildGoogleFormUrlField(),
+              _buildGoogleFormUrlField(),
               _buildDeadlinePicker(),
               const SizedBox(height: 28),
-
-              // Section 2: Form Fields (for inApp)
-              if (_registrationType == 'inApp' ||
-                  _registrationType == 'both') ...[
-                _sectionTitle('Form Fields'),
-                const SizedBox(height: 8),
-                Text(
-                  'Define the registration form fields candidates will fill.',
-                  style: TextStyle(
-                      color: Colors.white.withOpacity(0.4), fontSize: 12),
-                ),
-                const SizedBox(height: 14),
-                ..._formFields.asMap().entries.map((entry) =>
-                    _buildFormFieldEditor(entry.key, entry.value)),
-                _addButton('Add Field', () {
-                  setState(() {
-                    _formFields.add(_EditableFormField(
-                      labelController: TextEditingController(),
-                      type: 'text',
-                      optionsController: TextEditingController(),
-                      required: false,
-                    ));
-                  });
-                }),
-                const SizedBox(height: 28),
-              ],
 
               // Section 3: Panels
               _sectionTitle('Panels'),
@@ -248,38 +198,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     );
   }
 
-  Widget _buildRegistrationTypeSelector() {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
-      ),
-      child: Column(
-        children: [
-          _radioTile('In-App Form', 'inApp'),
-          Divider(height: 1, color: Colors.white.withOpacity(0.05)),
-          _radioTile('Google Form Link', 'googleForm'),
-          Divider(height: 1, color: Colors.white.withOpacity(0.05)),
-          _radioTile('Both (In-App + Google Form)', 'both'),
-        ],
-      ),
-    );
-  }
-
-  Widget _radioTile(String label, String value) {
-    return RadioListTile<String>(
-      title:
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 14)),
-      value: value,
-      groupValue: _registrationType,
-      activeColor: const Color(0xFFD4A017),
-      onChanged: (v) {
-        if (v != null) setState(() => _registrationType = v);
-      },
-    );
-  }
-
   Widget _buildGoogleFormUrlField() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -304,102 +222,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       label: 'INTERVIEW START TIME',
       date: _interviewStartTime,
       onPicked: (dt) => setState(() => _interviewStartTime = dt),
-    );
-  }
-
-  Widget _buildFormFieldEditor(int index, _EditableFormField field) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: _inputField(
-                  controller: field.labelController,
-                  hint: 'Field label',
-                  label: 'LABEL',
-                ),
-              ),
-              const SizedBox(width: 10),
-              IconButton(
-                icon: const Icon(Icons.delete_outline,
-                    color: Color(0xFF8B1A1A), size: 20),
-                onPressed: () {
-                  setState(() {
-                    field.labelController.dispose();
-                    field.optionsController.dispose();
-                    _formFields.removeAt(index);
-                  });
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _typeDropdown(field),
-              ),
-              const SizedBox(width: 10),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Checkbox(
-                    value: field.required,
-                    activeColor: const Color(0xFFD4A017),
-                    onChanged: (v) =>
-                        setState(() => field.required = v ?? false),
-                  ),
-                  Text('Required',
-                      style: TextStyle(
-                          color: Colors.white.withOpacity(0.7), fontSize: 12)),
-                ],
-              ),
-            ],
-          ),
-          if (field.type == 'select') ...[
-            const SizedBox(height: 10),
-            _inputField(
-              controller: field.optionsController,
-              hint: 'Option 1, Option 2, Option 3',
-              label: 'OPTIONS (comma-separated)',
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _typeDropdown(_EditableFormField field) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
-      ),
-      child: DropdownButton<String>(
-        value: field.type,
-        dropdownColor: const Color(0xFF2A2A2A),
-        underline: const SizedBox.shrink(),
-        style: const TextStyle(color: Colors.white, fontSize: 13),
-        items: const [
-          DropdownMenuItem(value: 'text', child: Text('Text')),
-          DropdownMenuItem(value: 'select', child: Text('Dropdown')),
-          DropdownMenuItem(value: 'checkbox', child: Text('Checkbox')),
-        ],
-        onChanged: (v) {
-          if (v != null) setState(() => field.type = v);
-        },
-      ),
     );
   }
 
@@ -602,27 +424,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     });
 
     try {
-      final formFields = _formFields.map((f) {
-        final options = f.type == 'select'
-            ? f.optionsController.text
-                .split(',')
-                .map((e) => e.trim())
-                .where((e) => e.isNotEmpty)
-                .toList()
-            : null;
-
-        return InterviewFormField(
-          id: f.labelController.text
-              .trim()
-              .toLowerCase()
-              .replaceAll(RegExp(r'[^a-z0-9]'), '_'),
-          label: f.labelController.text.trim(),
-          type: f.type,
-          options: options,
-          required: f.required,
-        );
-      }).toList();
-
       final panels = _panels.asMap().entries.map((entry) {
         final p = entry.value;
         return Panel(
@@ -640,9 +441,9 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
         eventId: widget.eventId,
         clubId: widget.clubId,
         deadline: _deadline,
-        formFields: formFields,
+        formFields: const [],
         panels: panels,
-        registrationType: _registrationType,
+        registrationType: 'googleForm',
         googleFormUrl: _googleFormUrlController.text.trim().isNotEmpty
             ? _googleFormUrlController.text.trim()
             : null,
@@ -674,20 +475,6 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
 }
 
 // --- Helper classes ---
-
-class _EditableFormField {
-  TextEditingController labelController;
-  String type;
-  TextEditingController optionsController;
-  bool required;
-
-  _EditableFormField({
-    required this.labelController,
-    required this.type,
-    required this.optionsController,
-    required this.required,
-  });
-}
 
 class _EditablePanel {
   String? id;

@@ -315,7 +315,7 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
         const SizedBox(height: 16),
         StreamBuilder<Registration?>(
           stream: _firestoreService.streamUserRegistration(
-              interview.id, userId),
+              interview.id, userId, _currentUser?.email),
           builder: (context, regSnap) {
             final registration = regSnap.data;
             if (registration != null) {
@@ -517,9 +517,19 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Future<void> _openGoogleForm(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final uri = Uri.tryParse(url.trim());
+    if (uri != null) {
+      try {
+        final success = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (!success) {
+          await launchUrl(uri);
+        }
+      } catch (e) {
+        // If external app failed, try launching with default mode
+        try {
+          await launchUrl(uri);
+        } catch (_) {}
+      }
     }
   }
 }

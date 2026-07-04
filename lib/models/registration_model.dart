@@ -19,6 +19,7 @@ class Registration {
   // Denormalized display fields
   final String? candidateName;
   final String? candidateEmail;
+  final String? rollNumber;
 
   Registration({
     required this.id,
@@ -33,6 +34,7 @@ class Registration {
     this.scheduledTime,
     this.candidateName,
     this.candidateEmail,
+    this.rollNumber,
   });
 
   factory Registration.fromFirestore(Map<String, dynamic> data, String id) {
@@ -50,6 +52,7 @@ class Registration {
           (data['scheduledTime'] as Timestamp?)?.toDate(),
       candidateName: data['candidateName'],
       candidateEmail: data['candidateEmail'],
+      rollNumber: data['rollNumber'],
     );
   }
 
@@ -68,6 +71,7 @@ class Registration {
           : null,
       'candidateName': candidateName,
       'candidateEmail': candidateEmail,
+      'rollNumber': rollNumber,
     };
   }
 
@@ -86,6 +90,7 @@ class Registration {
     DateTime? scheduledTime,
     String? candidateName,
     String? candidateEmail,
+    String? rollNumber,
   }) {
     return Registration(
       id: id,
@@ -100,6 +105,7 @@ class Registration {
       scheduledTime: scheduledTime ?? this.scheduledTime,
       candidateName: candidateName ?? this.candidateName,
       candidateEmail: candidateEmail ?? this.candidateEmail,
+      rollNumber: rollNumber ?? this.rollNumber,
     );
   }
 }

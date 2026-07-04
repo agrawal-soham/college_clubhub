@@ -492,7 +492,7 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      allow read: if isSignedIn();
       allow create: if isOwner(userId) && userCreateShapeIsValid();
       allow update: if
           (isOwner(userId) && userUpdateShapeIsValid()) || isAdmin();
@@ -581,10 +581,12 @@ service cloud.firestore {
     match /registrations/{registrationId} {
       allow read: if isSignedIn();
 
-      // Candidates can register themselves
-      allow create: if isSignedIn() &&
-          request.resource.data.candidateId == request.auth.uid &&
-          request.resource.data.interviewId is string;
+      // Candidates can register themselves, or Interview Executives can import candidates
+      allow create: if isSignedIn() && (
+          (request.resource.data.candidateId == request.auth.uid && request.resource.data.interviewId is string) ||
+          isAdmin() ||
+          isInterviewClubExecutive(request.resource.data.interviewId)
+      );
 
       // Executives (of the interview's club) or admins can update status, slots, etc.
       allow update: if isSignedIn() && (

@@ -276,15 +276,19 @@ class FirestoreService {
     });
   }
 
-  Stream<Registration?> streamUserRegistration(String interviewId, String userId) {
-    final registrationId = '${interviewId}_$userId';
+  Stream<Registration?> streamUserRegistration(String interviewId, String userId, String? userEmail) {
     return _db
         .collection('registrations')
-        .doc(registrationId)
+        .where('interviewId', isEqualTo: interviewId)
         .snapshots()
-        .map((doc) {
-      if (!doc.exists) return null;
-      return Registration.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+        .map((snapshot) {
+      for (final doc in snapshot.docs) {
+        final reg = Registration.fromFirestore(doc.data(), doc.id);
+        if (reg.candidateId == userId || (userEmail != null && reg.candidateEmail == userEmail)) {
+          return reg;
+        }
+      }
+      return null;
     });
   }
 
@@ -318,6 +322,53 @@ class FirestoreService {
       'scheduledTime': Timestamp.fromDate(scheduledTime),
       'status': RegistrationStatus.scheduled.name,
     });
+  }
+
+  Future<void> importCandidatesFromCsv({
+    required String interviewId,
+    required List<Map<String, dynamic>> parsedCandidates,
+  }) async {
+    final batch = _db.batch();
+
+    for (var candidate in parsedCandidates) {
+      final email = candidate['email']?.toString().trim();
+      final name = candidate['name']?.toString().trim();
+      final rollNumber = candidate['rollNumber']?.toString().trim();
+      final formData = candidate['formData'] as Map<String, dynamic>? ?? {};
+
+      if (email == null || email.isEmpty) continue;
+
+      final userSnapshot = await _db
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .limit(1)
+          .get();
+
+      String candidateId;
+      if (userSnapshot.docs.isNotEmpty) {
+        candidateId = userSnapshot.docs.first.id;
+      } else {
+        candidateId = 'temp_${email.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_')}';
+      }
+
+      final registrationId = '${interviewId}_$candidateId';
+
+      final registration = Registration(
+        id: registrationId,
+        interviewId: interviewId,
+        candidateId: candidateId,
+        formData: formData,
+        createdAt: DateTime.now(),
+        candidateName: name,
+        candidateEmail: email,
+        rollNumber: rollNumber,
+      );
+
+      batch.set(_db.collection('registrations').doc(registrationId),
+          registration.toFirestore(), SetOptions(merge: true));
+    }
+
+    await batch.commit();
   }
 
   /// Distributes candidates across panels using round-robin.

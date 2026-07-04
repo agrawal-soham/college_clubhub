@@ -5,6 +5,7 @@ import '../models/event_model.dart';
 import '../models/interview_model.dart';
 import '../models/registration_model.dart';
 import '../services/firestore_service.dart';
+import 'csv_import_mapper_screen.dart';
 
 class InterviewDashboardScreen extends StatefulWidget {
   const InterviewDashboardScreen({
@@ -133,6 +134,20 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
             child: Row(
               children: [
                 if (interview.status == 'registration') ...[
+                  _actionButton(
+                    'Import CSV',
+                    Icons.upload_file,
+                    const Color(0xFF2E7D32),
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CsvImportMapperScreen(
+                          interviewId: interview.id,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   _actionButton(
                     'Assign Panels',
                     Icons.shuffle,
@@ -273,13 +288,15 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         (reg.status == RegistrationStatus.scheduled ||
             reg.status == RegistrationStatus.notified);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isCurrent
-            ? const Color(0xFF8B1A1A).withOpacity(0.15)
-            : const Color(0xFF151515),
+    return GestureDetector(
+      onTap: () => _showCandidateDetails(context, reg),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isCurrent
+              ? const Color(0xFF8B1A1A).withOpacity(0.15)
+              : const Color(0xFF151515),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isCurrent
@@ -412,6 +429,94 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
           ],
         ],
       ),
+      ),
+    );
+  }
+
+  void _showCandidateDetails(BuildContext context, Registration reg) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF111111),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        expand: false,
+        builder: (context, scrollController) {
+          return Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: ListView(
+              controller: scrollController,
+              children: [
+                const Text(
+                  'Candidate Details',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                _detailRow('Name', reg.candidateName ?? 'N/A'),
+                const SizedBox(height: 12),
+                _detailRow('Email', reg.candidateEmail ?? 'N/A'),
+                const SizedBox(height: 12),
+                _detailRow('Roll Number', reg.rollNumber ?? 'N/A'),
+                const SizedBox(height: 24),
+                const Divider(color: Colors.white24),
+                const SizedBox(height: 24),
+                const Text(
+                  'Responses',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white70,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (reg.formData.isEmpty)
+                  const Text('No subjective responses found.', style: TextStyle(color: Colors.white54)),
+                ...reg.formData.entries.map((e) => Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(e.key, style: const TextStyle(color: Color(0xFFD4A017), fontSize: 13, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(e.value.toString(), style: const TextStyle(color: Colors.white, fontSize: 15)),
+                    ],
+                  ),
+                )),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 100,
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.white54, fontSize: 14),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ],
     );
   }
 
