@@ -41,39 +41,60 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   int _slotDurationMinutes = 10;
   int _breakDurationMinutes = 5;
   int _breakAfterEveryNSlots = 5;
+  int? _maxCandidatesPerDay;
 
   bool _isSaving = false;
+  bool _isLoading = true;
   String? _errorText;
 
   @override
   void initState() {
     super.initState();
-    final existing = widget.existingInterview;
-    if (existing != null) {
-      _googleFormUrlController.text = existing.googleFormUrl ?? '';
-      _deadline = existing.deadline;
-      _slotDurationMinutes = existing.slotDurationMinutes;
-      _breakDurationMinutes = existing.breakDurationMinutes;
-      _breakAfterEveryNSlots = existing.breakAfterEveryNSlots;
-      _interviewStartTime =
-          existing.interviewStartTime ?? _interviewStartTime;
+    _loadInterviewData();
+  }
 
-      _panels.clear();
-      for (final p in existing.panels) {
-        _panels.add(_EditablePanel(
-          id: p.id,
-          nameController: TextEditingController(text: p.name),
-          roomController: TextEditingController(text: p.room),
-        ));
-      }
-
-      if (_panels.isEmpty) {
-        _panels.add(_EditablePanel(
-          nameController: TextEditingController(text: 'Panel 1'),
-          roomController: TextEditingController(),
-        ));
+  Future<void> _loadInterviewData() async {
+    Interview? existing = widget.existingInterview;
+    if (existing == null) {
+      try {
+        existing = await _firestoreService.getInterview(widget.eventId);
+      } catch (e) {
+        // Ignore error and use defaults if failed to fetch
       }
     }
+
+    if (existing != null) {
+      setState(() {
+        _googleFormUrlController.text = existing!.googleFormUrl ?? '';
+        _deadline = existing.deadline;
+        _slotDurationMinutes = existing.slotDurationMinutes;
+        _breakDurationMinutes = existing.breakDurationMinutes;
+        _breakAfterEveryNSlots = existing.breakAfterEveryNSlots;
+        _interviewStartTime =
+            existing.interviewStartTime ?? _interviewStartTime;
+        _maxCandidatesPerDay = existing.maxCandidatesPerDay;
+
+        _panels.clear();
+        for (final p in existing.panels) {
+          _panels.add(_EditablePanel(
+            id: p.id,
+            nameController: TextEditingController(text: p.name),
+            roomController: TextEditingController(text: p.room),
+          ));
+        }
+
+        if (_panels.isEmpty) {
+          _panels.add(_EditablePanel(
+            nameController: TextEditingController(text: 'Panel 1'),
+            roomController: TextEditingController(),
+          ));
+        }
+      });
+    }
+    
+    setState(() {
+      _isLoading = false;
+    });
   }
 
   @override
@@ -97,7 +118,9 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
         elevation: 0,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: _isLoading 
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFFD4A017)))
+          : SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,6 +167,12 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
                   'Break After Every N Candidates', _breakAfterEveryNSlots,
                   (v) {
                 setState(() => _breakAfterEveryNSlots = v);
+              }),
+              const SizedBox(height: 14),
+              _buildNumberField(
+                  'Max Candidates Per Day (0 = Unlimited)', _maxCandidatesPerDay ?? 0,
+                  (v) {
+                setState(() => _maxCandidatesPerDay = v > 0 ? v : null);
               }),
 
               if (_errorText != null) ...[
@@ -452,6 +481,7 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
         breakAfterEveryNSlots: _breakAfterEveryNSlots,
         interviewStartTime: _interviewStartTime,
         status: widget.existingInterview?.status ?? 'registration',
+        maxCandidatesPerDay: _maxCandidatesPerDay,
       );
 
       await _firestoreService.upsertInterview(interview);

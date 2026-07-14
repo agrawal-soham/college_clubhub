@@ -52,6 +52,15 @@ class UserMembershipProvider extends ChangeNotifier {
       return;
     }
 
+    if (userId.trim().isEmpty) {
+      _roleByClubId.clear();
+      _pendingClubIds.clear();
+      _isAppAdmin = false;
+      _hasLoaded = true;
+      notifyListeners();
+      return;
+    }
+
     _isLoading = true;
     notifyListeners();
 

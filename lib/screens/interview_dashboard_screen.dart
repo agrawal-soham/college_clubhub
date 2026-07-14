@@ -6,6 +6,7 @@ import '../models/interview_model.dart';
 import '../models/registration_model.dart';
 import '../services/firestore_service.dart';
 import 'csv_import_mapper_screen.dart';
+import 'interview_setup_screen.dart';
 
 class InterviewDashboardScreen extends StatefulWidget {
   const InterviewDashboardScreen({
@@ -52,6 +53,44 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         foregroundColor: Colors.white,
         title: const Text('Interview Dashboard'),
         elevation: 0,
+        actions: [
+          StreamBuilder<Interview?>(
+            stream: _firestoreService.streamInterview(widget.interview.id),
+            builder: (context, snapshot) {
+              final currentInterview = snapshot.data ?? widget.interview;
+              return PopupMenuButton<String>(
+                color: const Color(0xFF1A1A1A),
+                icon: const Icon(Icons.more_vert),
+                onSelected: (value) {
+                  if (value == 'edit_config') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => InterviewSetupScreen(
+                          eventId: currentInterview.id,
+                          clubId: currentInterview.clubId,
+                          existingInterview: currentInterview,
+                        ),
+                      ),
+                    );
+                  } else if (value == 'live_update') {
+                    _showLiveUpdateDialog(currentInterview);
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'edit_config',
+                    child: Text('Edit Configuration', style: TextStyle(color: Colors.white)),
+                  ),
+                  const PopupMenuItem(
+                    value: 'live_update',
+                    child: Text('Set Live Update', style: TextStyle(color: Colors.white)),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
         bottom: widget.interview.panels.length > 1
             ? TabBar(
                 controller: _tabController,
@@ -169,21 +208,37 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                     () => _generateSchedule(interview),
                   ),
                 ],
-                if (interview.status == 'scheduled') ...[
+                if (interview.status == 'scheduled' || interview.status == 'paused') ...[
                   _actionButton(
-                    'Go Live',
+                    interview.status == 'paused' ? 'Resume' : 'Go Live',
                     Icons.play_arrow,
                     const Color(0xFF8B1A1A),
                     () => _updateStatus(interview.id, 'live'),
                   ),
+                  const SizedBox(width: 8),
+                  if (interview.status == 'scheduled')
+                    _actionButton(
+                      'Revert to Registration',
+                      Icons.undo,
+                      const Color(0xFFE65100),
+                      () => _updateStatus(interview.id, 'registration'),
+                    ),
                 ],
                 if (interview.status == 'live') ...[
                   _actionButton(
-                    'Complete',
-                    Icons.check_circle,
-                    const Color(0xFF2E7D32),
-                    () => _updateStatus(interview.id, 'completed'),
+                    'Pause',
+                    Icons.pause,
+                    const Color(0xFF9C27B0),
+                    () => _updateStatus(interview.id, 'paused'),
                   ),
+                  const SizedBox(width: 8),
+                  if (_areAllPanelsCompleted(interview))
+                    _actionButton(
+                      'Complete Interview',
+                      Icons.check_circle,
+                      const Color(0xFF2E7D32),
+                      () => _updateStatus(interview.id, 'completed'),
+                    ),
                 ],
               ],
             ),
@@ -198,6 +253,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
       'registration' => const Color(0xFF2196F3),
       'scheduled' => const Color(0xFFFFA726),
       'live' => const Color(0xFFEF5350),
+      'paused' => const Color(0xFF9C27B0),
       'completed' => const Color(0xFF66BB6A),
       _ => const Color(0xFF9E9E9E),
     };
@@ -245,8 +301,9 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         }
 
         final registrations = snapshot.data ?? [];
+        Widget content;
         if (registrations.isEmpty) {
-          return Center(
+          content = Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -259,17 +316,47 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
               ],
             ),
           );
+        } else {
+          content = ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+            itemCount: registrations.length,
+            itemBuilder: (context, index) {
+              final reg = registrations[index];
+              final isCurrent =
+                  interview.activeCandidates[panel.id] == reg.candidateId;
+              return _buildCandidateCard(interview, reg, panel, isCurrent);
+            },
+          );
         }
 
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-          itemCount: registrations.length,
-          itemBuilder: (context, index) {
-            final reg = registrations[index];
-            final isCurrent =
-                interview.currentCandidateId == reg.candidateId;
-            return _buildCandidateCard(interview, reg, panel, isCurrent);
-          },
+        return Column(
+          children: [
+            if (interview.panelStatuses[panel.id] == 'completed')
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                color: const Color(0xFF2E7D32).withOpacity(0.2),
+                child: const Text('Panel Completed', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF66BB6A), fontWeight: FontWeight.bold)),
+              ),
+            if (interview.panelStatuses[panel.id] != 'completed' && interview.status == 'live')
+              Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _isProcessing ? null : () => _confirmCompletePanel(context, interview, panel, registrations),
+                    icon: const Icon(Icons.done_all, size: 16),
+                    label: const Text('MARK PANEL COMPLETED'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2E7D32),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ),
+            Expanded(child: content),
+          ],
         );
       },
     );
@@ -282,9 +369,11 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     bool isCurrent,
   ) {
     final statusColor = _regStatusColor(reg.status);
+    final isPanelCompleted = interview.panelStatuses[panel.id] == 'completed';
     final canCall = interview.status == 'live' &&
+        !isPanelCompleted &&
         !isCurrent &&
-        interview.currentCandidateId == null &&
+        interview.activeCandidates[panel.id] == null &&
         (reg.status == RegistrationStatus.scheduled ||
             reg.status == RegistrationStatus.notified);
 
@@ -392,7 +481,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                     child: ElevatedButton.icon(
                       onPressed: _isProcessing
                           ? null
-                          : () => _markDone(interview.id, reg.id),
+                          : () => _markDone(interview.id, reg.id, panel.id),
                       icon: const Icon(Icons.check, size: 16),
                       label: const Text('DONE'),
                       style: ElevatedButton.styleFrom(
@@ -410,7 +499,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                     child: ElevatedButton.icon(
                       onPressed: _isProcessing
                           ? null
-                          : () => _markAbsent(interview.id, reg.id),
+                          : () => _markAbsent(interview.id, reg.id, panel.id),
                       icon: const Icon(Icons.person_off, size: 16),
                       label: const Text('ABSENT'),
                       style: ElevatedButton.styleFrom(
@@ -656,25 +745,134 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     }
   }
 
-  Future<void> _markDone(String interviewId, String registrationId) async {
+  Future<void> _markDone(String interviewId, String registrationId, String panelId) async {
     setState(() => _isProcessing = true);
     try {
       await _firestoreService.markCandidateDone(
         interviewId: interviewId,
         registrationId: registrationId,
+        panelId: panelId,
       );
     } catch (_) {}
     if (mounted) setState(() => _isProcessing = false);
   }
 
-  Future<void> _markAbsent(String interviewId, String registrationId) async {
+  Future<void> _markAbsent(String interviewId, String registrationId, String panelId) async {
     setState(() => _isProcessing = true);
     try {
       await _firestoreService.markCandidateAbsent(
         interviewId: interviewId,
         registrationId: registrationId,
+        panelId: panelId,
       );
     } catch (_) {}
     if (mounted) setState(() => _isProcessing = false);
+  }
+
+  bool _areAllPanelsCompleted(Interview interview) {
+    if (interview.panels.isEmpty) return false;
+    for (final panel in interview.panels) {
+      if (interview.panelStatuses[panel.id] != 'completed') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _confirmCompletePanel(BuildContext context, Interview interview, Panel panel, List<Registration> registrations) {
+    int uncalledCount = registrations.where((r) => r.status != RegistrationStatus.done && r.status != RegistrationStatus.absent).length;
+    
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF111111),
+        title: const Text('Complete Panel', style: TextStyle(color: Colors.white)),
+        content: Text(
+          'Are you sure you want to end this panel? $uncalledCount students haven\'t been marked done or absent. Once completed, you cannot call any more students for this panel.',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _completePanel(interview, panel);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
+            child: const Text('Mark Complete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _completePanel(Interview interview, Panel panel) async {
+    setState(() => _isProcessing = true);
+    try {
+      await _firestoreService.completePanel(
+        interviewId: interview.id,
+        panelId: panel.id,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${panel.name} marked as completed.'),
+          backgroundColor: const Color(0xFF2E7D32),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: ${e.toString()}'),
+          backgroundColor: const Color(0xFF8B1A1A),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  void _showLiveUpdateDialog(Interview interview) {
+    final controller = TextEditingController(text: interview.liveMessage);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF111111),
+        title: const Text('Set Live Update', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: controller,
+          style: const TextStyle(color: Colors.white),
+          maxLines: 3,
+          decoration: InputDecoration(
+            hintText: 'Enter message to broadcast to all candidates...',
+            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+            ),
+            focusedBorder: const OutlineInputBorder(
+              borderSide: BorderSide(color: Color(0xFFD4A017)),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _firestoreService.updateLiveMessage(interview.id, controller.text.trim());
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD4A017)),
+            child: const Text('Save', style: TextStyle(color: Colors.black)),
+          ),
+        ],
+      ),
+    );
   }
 }

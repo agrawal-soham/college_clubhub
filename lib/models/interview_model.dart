@@ -22,9 +22,13 @@ class Interview {
   final String status; // 'registration' | 'scheduled' | 'live' | 'completed'
 
   // Live interview state
-  final String? currentCandidateId;
-  final String? currentCandidateName;
-  final String? currentPanelId;
+  final Map<String, String> activeCandidates; // panelId -> candidateId
+  final Map<String, String> activeCandidateNames; // panelId -> candidateName
+  final Map<String, String> panelStatuses; // panelId -> status (e.g. 'completed')
+
+  // Multi-day & Live Updates
+  final int? maxCandidatesPerDay;
+  final String? liveMessage;
 
   Interview({
     required this.id,
@@ -40,9 +44,11 @@ class Interview {
     this.breakAfterEveryNSlots = 5,
     this.interviewStartTime,
     this.status = 'registration',
-    this.currentCandidateId,
-    this.currentCandidateName,
-    this.currentPanelId,
+    this.activeCandidates = const {},
+    this.activeCandidateNames = const {},
+    this.panelStatuses = const {},
+    this.maxCandidatesPerDay,
+    this.liveMessage,
   });
 
   factory Interview.fromFirestore(Map<String, dynamic> data, String id) {
@@ -65,9 +71,11 @@ class Interview {
       interviewStartTime:
           (data['interviewStartTime'] as Timestamp?)?.toDate(),
       status: data['status'] ?? 'registration',
-      currentCandidateId: data['currentCandidateId'],
-      currentCandidateName: data['currentCandidateName'],
-      currentPanelId: data['currentPanelId'],
+      activeCandidates: Map<String, String>.from(data['activeCandidates'] ?? {}),
+      activeCandidateNames: Map<String, String>.from(data['activeCandidateNames'] ?? {}),
+      panelStatuses: Map<String, String>.from(data['panelStatuses'] ?? {}),
+      maxCandidatesPerDay: data['maxCandidatesPerDay'],
+      liveMessage: data['liveMessage'],
     );
   }
 
@@ -86,9 +94,11 @@ class Interview {
       if (interviewStartTime != null)
         'interviewStartTime': Timestamp.fromDate(interviewStartTime!),
       'status': status,
-      'currentCandidateId': currentCandidateId,
-      'currentCandidateName': currentCandidateName,
-      'currentPanelId': currentPanelId,
+      'activeCandidates': activeCandidates,
+      'activeCandidateNames': activeCandidateNames,
+      'panelStatuses': panelStatuses,
+      'maxCandidatesPerDay': maxCandidatesPerDay,
+      'liveMessage': liveMessage,
     };
   }
 
@@ -106,9 +116,11 @@ class Interview {
     int? breakAfterEveryNSlots,
     DateTime? interviewStartTime,
     String? status,
-    String? currentCandidateId,
-    String? currentCandidateName,
-    String? currentPanelId,
+    Map<String, String>? activeCandidates,
+    Map<String, String>? activeCandidateNames,
+    Map<String, String>? panelStatuses,
+    int? maxCandidatesPerDay,
+    String? liveMessage,
   }) {
     return Interview(
       id: id ?? this.id,
@@ -125,9 +137,11 @@ class Interview {
           breakAfterEveryNSlots ?? this.breakAfterEveryNSlots,
       interviewStartTime: interviewStartTime ?? this.interviewStartTime,
       status: status ?? this.status,
-      currentCandidateId: currentCandidateId ?? this.currentCandidateId,
-      currentCandidateName: currentCandidateName ?? this.currentCandidateName,
-      currentPanelId: currentPanelId ?? this.currentPanelId,
+      activeCandidates: activeCandidates ?? this.activeCandidates,
+      activeCandidateNames: activeCandidateNames ?? this.activeCandidateNames,
+      panelStatuses: panelStatuses ?? this.panelStatuses,
+      maxCandidatesPerDay: maxCandidatesPerDay ?? this.maxCandidatesPerDay,
+      liveMessage: liveMessage ?? this.liveMessage,
     );
   }
 }

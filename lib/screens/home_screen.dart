@@ -19,6 +19,8 @@ import '../widgets/role_gate.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/neon_background.dart';
 import '../widgets/interview_live_banner.dart';
+import '../widgets/guest_prompt.dart';
+import '../services/guest_service.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
 import 'club_screen.dart';
@@ -49,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _expandedAnnouncementIds = {};
   _NoticeFilter _selectedNoticeFilter = _NoticeFilter.all;
   _NoticeSort _selectedNoticeSort = _NoticeSort.newest;
+  bool _dismissedGuestBanner = false;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -86,13 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<HomeData> _loadHomeData() {
     final user = _currentUser;
     if (user == null) {
-      return Future.value(
-        const HomeData(
-          joinedClubs: <Club>[],
-          upcomingEvents: <Event>[],
-          announcements: <Announcement>[],
-        ),
-      );
+      return _firestoreService.getHomeData('');
     }
 
     return _firestoreService.getHomeData(user.uid);
@@ -101,7 +98,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<List<Announcement>> _loadAnnouncements() {
     final user = _currentUser;
     if (user == null) {
-      return Future.value(<Announcement>[]);
+      return _firestoreService.getAnnouncements(viewerUid: '').then((
+        items,
+      ) {
+        _announcementsLastUpdatedAt = DateTime.now();
+        return items;
+      });
     }
     return _firestoreService.getAnnouncements(viewerUid: user.uid).then((
       items,
@@ -271,6 +273,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBody() {
+    final guestService = context.watch<GuestService>();
+    final isGuest = guestService.isGuest;
+
     if (_selectedIndex == 1) {
       return const ClubScreen();
     }
@@ -284,6 +289,9 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     if (_selectedIndex == 4) {
+      if (isGuest) {
+        return const GuestPrompt(actionDescription: 'manage your profile');
+      }
       return const ProfileScreen();
     }
 
@@ -320,14 +328,20 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 _buildHeader(),
                 const SizedBox(height: 20),
-                _buildSectionHeader(
-                  'My Clubs',
-                  'Explore All',
-                  () => setState(() => _selectedIndex = 1),
-                ),
-                const SizedBox(height: 14),
-                _buildMyClubs(data.joinedClubs),
-                const SizedBox(height: 28),
+                if (isGuest && !_dismissedGuestBanner) ...[
+                  _buildGuestBanner(),
+                  const SizedBox(height: 20),
+                ],
+                if (!isGuest) ...[
+                  _buildSectionHeader(
+                    'My Clubs',
+                    'Explore All',
+                    () => setState(() => _selectedIndex = 1),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildMyClubs(data.joinedClubs),
+                  const SizedBox(height: 28),
+                ],
                 _buildSectionHeader('Upcoming Events', '', null),
                 const SizedBox(height: 14),
                 _buildEvents(data.upcomingEvents),
@@ -340,6 +354,49 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildGuestBanner() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: isLight ? t.surface : const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isLight ? t.border : const Color(0xFFD4A017).withOpacity(0.3),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline,
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              "You're browsing as a guest. Sign in to unlock all features.",
+              style: TextStyle(
+                color: isLight ? t.primaryText : Colors.white,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.close, color: isLight ? t.secondaryText : Colors.white54, size: 20),
+            onPressed: () {
+              setState(() {
+                _dismissedGuestBanner = true;
+              });
+            },
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
+        ],
+      ),
     );
   }
 

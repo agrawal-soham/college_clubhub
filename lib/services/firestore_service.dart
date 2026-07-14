@@ -328,7 +328,7 @@ class FirestoreService {
     required String interviewId,
     required List<Map<String, dynamic>> parsedCandidates,
   }) async {
-    final batch = _db.batch();
+    final futures = <Future<void>>[];
 
     for (var candidate in parsedCandidates) {
       final email = candidate['email']?.toString().trim();
@@ -364,11 +364,11 @@ class FirestoreService {
         rollNumber: rollNumber,
       );
 
-      batch.set(_db.collection('registrations').doc(registrationId),
-          registration.toFirestore(), SetOptions(merge: true));
+      futures.add(_db.collection('registrations').doc(registrationId).set(
+          registration.toFirestore(), SetOptions(merge: true)));
     }
 
-    await batch.commit();
+    await Future.wait(futures);
   }
 
   /// Distributes candidates across panels using round-robin.
@@ -390,16 +390,16 @@ class FirestoreService {
       registrations.shuffle();
     }
 
-    final batch = _db.batch();
+    final futures = <Future<void>>[];
     for (var i = 0; i < registrations.length; i++) {
       final panelId = panelIds[i % panelIds.length];
-      batch.update(registrations[i].reference, {
+      futures.add(registrations[i].reference.update({
         'panelId': panelId,
         'slotNumber': (i ~/ panelIds.length) + 1,
         'status': RegistrationStatus.scheduled.name,
-      });
+      }));
     }
-    await batch.commit();
+    await Future.wait(futures);
   }
 
   /// Computes scheduledTime for each candidate based on interview config.
@@ -424,23 +424,33 @@ class FirestoreService {
           return slotA.compareTo(slotB);
         });
 
-      final batch = _db.batch();
+      final futures = <Future<void>>[];
       for (var i = 0; i < docs.length; i++) {
+        int dayOffset = 0;
+        int candidateIndex = i;
+
+        if (interview.maxCandidatesPerDay != null && interview.maxCandidatesPerDay! > 0) {
+          dayOffset = i ~/ interview.maxCandidatesPerDay!;
+          candidateIndex = i % interview.maxCandidatesPerDay!;
+        }
+
         // Calculate how many breaks have occurred before this slot
         final breaksBeforeThis = interview.breakAfterEveryNSlots > 0
-            ? i ~/ interview.breakAfterEveryNSlots
+            ? candidateIndex ~/ interview.breakAfterEveryNSlots
             : 0;
         final totalMinutes =
-            (i * interview.slotDurationMinutes) +
+            (candidateIndex * interview.slotDurationMinutes) +
             (breaksBeforeThis * interview.breakDurationMinutes);
-        final scheduledTime = startTime.add(Duration(minutes: totalMinutes));
+        final scheduledTime = startTime
+            .add(Duration(days: dayOffset))
+            .add(Duration(minutes: totalMinutes));
 
-        batch.update(docs[i].reference, {
+        futures.add(docs[i].reference.update({
           'scheduledTime': Timestamp.fromDate(scheduledTime),
           'status': RegistrationStatus.scheduled.name,
-        });
+        }));
       }
-      await batch.commit();
+      await Future.wait(futures);
     }
   }
 
@@ -454,11 +464,10 @@ class FirestoreService {
   }) async {
     final batch = _db.batch();
 
-    // Update the interview doc with the current candidate
+    // Update the interview doc with the current candidate for this panel
     batch.update(_db.collection('interviews').doc(interviewId), {
-      'currentCandidateId': candidateId,
-      'currentCandidateName': candidateName,
-      'currentPanelId': panelId,
+      'activeCandidates.$panelId': candidateId,
+      'activeCandidateNames.$panelId': candidateName,
     });
 
     // Update the registration status
@@ -474,13 +483,13 @@ class FirestoreService {
   Future<void> markCandidateDone({
     required String interviewId,
     required String registrationId,
+    required String panelId,
   }) async {
     final batch = _db.batch();
 
     batch.update(_db.collection('interviews').doc(interviewId), {
-      'currentCandidateId': null,
-      'currentCandidateName': null,
-      'currentPanelId': null,
+      'activeCandidates.$panelId': FieldValue.delete(),
+      'activeCandidateNames.$panelId': FieldValue.delete(),
     });
 
     batch.update(_db.collection('registrations').doc(registrationId), {
@@ -494,13 +503,13 @@ class FirestoreService {
   Future<void> markCandidateAbsent({
     required String interviewId,
     required String registrationId,
+    required String panelId,
   }) async {
     final batch = _db.batch();
 
     batch.update(_db.collection('interviews').doc(interviewId), {
-      'currentCandidateId': null,
-      'currentCandidateName': null,
-      'currentPanelId': null,
+      'activeCandidates.$panelId': FieldValue.delete(),
+      'activeCandidateNames.$panelId': FieldValue.delete(),
     });
 
     batch.update(_db.collection('registrations').doc(registrationId), {
@@ -517,6 +526,23 @@ class FirestoreService {
   }) async {
     await _db.collection('interviews').doc(interviewId).update({
       'status': status,
+    });
+  }
+
+  /// Updates the live update message for the interview.
+  Future<void> updateLiveMessage(String interviewId, String? message) async {
+    await _db.collection('interviews').doc(interviewId).update({
+      'liveMessage': message,
+    });
+  }
+
+  /// Marks a specific panel as completed.
+  Future<void> completePanel({
+    required String interviewId,
+    required String panelId,
+  }) async {
+    await _db.collection('interviews').doc(interviewId).update({
+      'panelStatuses.$panelId': 'completed',
     });
   }
 
@@ -1250,23 +1276,26 @@ class FirestoreService {
     required String viewerUid,
     int? limit,
   }) async {
-    final normalizedViewerUid = _requireTrimmedValue(
-      viewerUid,
-      fieldName: 'viewerUid',
-    );
+    final normalizedViewerUid = viewerUid.trim();
+    final isGuest = normalizedViewerUid.isEmpty;
+
     final snapshot = await _db.collection('announcements').get();
     final allAnnouncements = snapshot.docs
         .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
         .toList();
-    final membershipsSnapshot = await _db
-        .collection('memberships')
-        .where('userId', isEqualTo: normalizedViewerUid)
-        .get();
-    // Any role in `memberships` (Member or Executive) counts as "in the club".
-    final memberClubIds = membershipsSnapshot.docs
-        .map((doc) => doc.data()['clubId']?.toString() ?? '')
-        .where((clubId) => clubId.isNotEmpty)
-        .toSet();
+        
+    Set<String> memberClubIds = {};
+    if (!isGuest) {
+      final membershipsSnapshot = await _db
+          .collection('memberships')
+          .where('userId', isEqualTo: normalizedViewerUid)
+          .get();
+      memberClubIds = membershipsSnapshot.docs
+          .map((doc) => doc.data()['clubId']?.toString() ?? '')
+          .where((clubId) => clubId.isNotEmpty)
+          .toSet();
+    }
+    
     final announcements = allAnnouncements.where((announcement) {
       if (announcement.isExpiredInFeed) {
         return false;
@@ -1287,6 +1316,19 @@ class FirestoreService {
   }
 
   Future<HomeData> getHomeData(String uid) async {
+    if (uid.trim().isEmpty) {
+      final results = await Future.wait<dynamic>([
+        getUpcomingEvents(limit: 10),
+        getAnnouncements(viewerUid: uid, limit: 10),
+      ]);
+
+      return HomeData(
+        joinedClubs: const [],
+        upcomingEvents: results[0] as List<Event>,
+        announcements: results[1] as List<Announcement>,
+      );
+    }
+
     final results = await Future.wait<dynamic>([
       getUserClubs(uid),
       getUpcomingEvents(limit: 10),

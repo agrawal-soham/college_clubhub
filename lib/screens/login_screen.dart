@@ -7,6 +7,7 @@ import '../providers/theme_provider.dart';
 import '../utils/theme.dart';
 import '../services/firestore_service.dart';
 import '../services/auth_service.dart';
+import '../services/guest_service.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -467,6 +468,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 24),
+              GestureDetector(
+                onTap: () {
+                  context.read<GuestService>().enterAsGuest();
+                },
+                child: Text(
+                  'Skip for now — Browse as Guest',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isLight ? t.secondaryText : Colors.white.withOpacity(0.55),
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
               ),
               const Spacer(flex: 1),
             ],

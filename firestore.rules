@@ -68,9 +68,8 @@ service cloud.firestore {
 
     // Looks up the interview doc to find the clubId, then checks executive role.
     function isInterviewClubExecutive(interviewId) {
-      let interviewDoc = get(/databases/$(database)/documents/interviews/$(interviewId));
-      return interviewDoc != null &&
-          isClubExecutive(interviewDoc.data.clubId);
+      return exists(/databases/$(database)/documents/interviews/$(interviewId)) &&
+          isClubExecutive(get(/databases/$(database)/documents/interviews/$(interviewId)).data.clubId);
     }
 
     function isClubMember(clubId) {
@@ -508,7 +507,7 @@ service cloud.firestore {
     }
 
     match /clubs/{clubId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if isAdmin() && clubCreateShapeIsValid();
       allow update: if
           (isAdmin() && clubManagedUpdateIsValid()) ||
@@ -517,7 +516,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /members/{memberId} {
-        allow read: if isSignedIn();
+        allow read: if true;
         allow create: if
             isAdmin() ||
             isClubExecutive(clubId);
@@ -532,7 +531,7 @@ service cloud.firestore {
     }
 
     match /events/{eventId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if
           isSignedIn() &&
           eventCreateShapeIsValid() &&
@@ -547,7 +546,7 @@ service cloud.firestore {
     }
 
     match /announcements/{announcementId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if
           isSignedIn() &&
           announcementCreateShapeIsValid() &&
@@ -566,7 +565,7 @@ service cloud.firestore {
 
     // --- Interview collection ---
     match /interviews/{interviewId} {
-      allow read: if isSignedIn();
+      allow read: if true;
       allow create: if isSignedIn() &&
           request.resource.data.clubId is string &&
           isClubExecutive(request.resource.data.clubId);
@@ -583,15 +582,15 @@ service cloud.firestore {
 
       // Candidates can register themselves, or Interview Executives can import candidates
       allow create: if isSignedIn() && (
-          (request.resource.data.candidateId == request.auth.uid && request.resource.data.interviewId is string) ||
+          (request.resource.data.keys().hasAll(['candidateId', 'interviewId']) && request.resource.data.candidateId == request.auth.uid) ||
           isAdmin() ||
-          isInterviewClubExecutive(request.resource.data.interviewId)
+          (request.resource.data.keys().hasAll(['interviewId']) && isInterviewClubExecutive(request.resource.data.interviewId))
       );
 
       // Executives (of the interview's club) or admins can update status, slots, etc.
       allow update: if isSignedIn() && (
           isAdmin() ||
-          isInterviewClubExecutive(resource.data.interviewId)
+          (resource.data.keys().hasAll(['interviewId']) && isInterviewClubExecutive(resource.data.interviewId))
       );
 
       allow delete: if isAdmin();

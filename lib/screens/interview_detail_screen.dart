@@ -64,6 +64,10 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
                 const SizedBox(height: 20),
                 _buildStatusBadge(interview),
                 const SizedBox(height: 20),
+                if (interview.liveMessage != null && interview.liveMessage!.isNotEmpty) ...[
+                  _buildLiveMessageBanner(interview),
+                  const SizedBox(height: 20),
+                ],
                 _buildEventInfoCard(),
                 const SizedBox(height: 20),
                 if (interview.status == 'live')
@@ -142,6 +146,38 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildLiveMessageBanner(Interview interview) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFD4A017).withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD4A017).withOpacity(0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: Color(0xFFD4A017), size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Live Update', style: TextStyle(color: Color(0xFFD4A017), fontWeight: FontWeight.bold, fontSize: 14)),
+                const SizedBox(height: 4),
+                Text(
+                  interview.liveMessage!,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -232,63 +268,75 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Widget _buildLiveBanner(Interview interview) {
-    final name = interview.currentCandidateName;
-    if (name == null || name.isEmpty) {
+    final activeNames = interview.activeCandidateNames;
+    if (activeNames.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    // Find panel name
-    String panelName = interview.currentPanelId ?? '';
-    for (final p in interview.panels) {
-      if (p.id == interview.currentPanelId) {
-        panelName = p.name;
-        break;
+    final liveWidgets = <Widget>[];
+
+    for (final entry in activeNames.entries) {
+      final panelId = entry.key;
+      final name = entry.value;
+
+      String panelName = panelId;
+      for (final p in interview.panels) {
+        if (p.id == panelId) {
+          panelName = p.name;
+          break;
+        }
       }
+
+      liveWidgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF8B1A1A), Color(0xFFB71C1C)],
+            ),
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFEF5350).withOpacity(0.25),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.circle, color: Colors.redAccent, size: 12),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Currently Interviewing',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 3),
+                    Text(name,
+                        style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white)),
+                    Text('Panel: $panelName',
+                        style: const TextStyle(
+                            fontSize: 12, color: Colors.white70)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF8B1A1A), Color(0xFFB71C1C)],
-        ),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFEF5350).withOpacity(0.25),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.circle, color: Colors.redAccent, size: 12),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Currently Interviewing',
-                    style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w500)),
-                const SizedBox(height: 3),
-                Text(name,
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
-                if (panelName.isNotEmpty)
-                  Text('Panel: $panelName',
-                      style: const TextStyle(
-                          fontSize: 12, color: Colors.white70)),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Column(
+      children: liveWidgets,
     );
   }
 
@@ -303,7 +351,37 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
 
   Widget _buildRegistrationPhase(Interview interview) {
     final userId = _currentUser?.uid;
-    if (userId == null) return const SizedBox.shrink();
+    if (userId == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionTitle('Registration'),
+          const SizedBox(height: 8),
+          _infoRow(Icons.timer_outlined, 'Deadline', formatLongDate(interview.deadline)),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1A1A),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white.withOpacity(0.06)),
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.lock_outline, color: Colors.white.withOpacity(0.5), size: 32),
+                const SizedBox(height: 8),
+                const Text(
+                  'Sign in to register for this interview.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

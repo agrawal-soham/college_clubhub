@@ -12,6 +12,7 @@ import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
+import 'services/guest_service.dart';
 import 'services/membership_service.dart';
 import 'services/notification_service.dart';
 import 'screens/verify_email_screen.dart';
@@ -39,6 +40,7 @@ class ClubHubApp extends StatelessWidget {
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<FirestoreService>(create: (_) => FirestoreService()),
         Provider<MembershipService>(create: (_) => MembershipService()),
+        ChangeNotifierProvider<GuestService>(create: (_) => GuestService()),
         ChangeNotifierProvider<ThemeController>.value(value: themeController),
       ],
       child: Consumer<ThemeController>(
@@ -63,6 +65,18 @@ class AuthGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final guestService = context.watch<GuestService>();
+    if (guestService.isGuest) {
+      return ChangeNotifierProvider<UserMembershipProvider>(
+        create: (context) => UserMembershipProvider(
+          userId: '',
+          membershipService: context.read<MembershipService>(),
+          firestoreService: context.read<FirestoreService>(),
+        )..refresh(),
+        child: const HomeScreen(),
+      );
+    }
+
     final authService = context.read<AuthService>();
 
     return StreamBuilder<User?>(

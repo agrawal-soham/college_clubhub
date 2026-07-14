@@ -12,6 +12,8 @@ import 'announcement_form_screen.dart';
 import 'club_settings_screen.dart';
 import 'event_form_screen.dart';
 import '../widgets/role_gate.dart';
+import '../services/guest_service.dart';
+import '../widgets/guest_prompt.dart';
 
 class ClubDetailScreen extends StatefulWidget {
   final Club club;
@@ -44,6 +46,12 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
   }
 
   Future<void> _handleMembershipAction(String clubId) async {
+    final guestService = context.read<GuestService>();
+    if (guestService.isGuest) {
+      GuestPrompt.show(context, actionDescription: 'join clubs');
+      return;
+    }
+
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       _showSnackBar('Please log in to manage club membership.', isError: true);
@@ -235,6 +243,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                     notices: const [],
                   );
               final memberships = context.watch<UserMembershipProvider>();
+              final guestService = context.watch<GuestService>();
+              final isGuest = guestService.isGuest;
 
               return Column(
                 children: [
@@ -268,10 +278,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                                     detail.club,
                                     detail.members,
                                     detail.upcomingEvents,
+                                    isGuest: isGuest,
                                   ),
                                 ),
                                 _buildScrollChild(
-                                  _buildMembersTab(detail.members),
+                                  _buildMembersTab(detail.members, isGuest: isGuest),
                                 ),
                                 _buildScrollChild(
                                   _buildUpcomingTab(
@@ -526,8 +537,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
   Widget _buildAboutTab(
     Club club,
     List<ClubMember> members,
-    List<Event> upcomingEvents,
-  ) {
+    List<Event> upcomingEvents, {
+    bool isGuest = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -568,9 +580,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        _buildSectionHeader('Core Team', '${members.length} listed'),
+        _buildSectionHeader('Core Team', isGuest ? '${club.memberCount} members' : '${members.length} listed'),
         const SizedBox(height: 12),
-        if (members.isEmpty)
+        if (isGuest)
+          _buildEmptyState('Sign in to view club members.')
+        else if (members.isEmpty)
           _buildEmptyState('No members listed yet.')
         else
           SizedBox(
@@ -599,7 +613,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildMembersTab(List<ClubMember> members) {
+  Widget _buildMembersTab(List<ClubMember> members, {bool isGuest = false}) {
+    if (isGuest) {
+      return _buildEmptyState('Sign in to view club members.');
+    }
     if (members.isEmpty) {
       return _buildEmptyState('No members listed yet.');
     }
