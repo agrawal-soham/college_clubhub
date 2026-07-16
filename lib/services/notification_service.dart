@@ -132,8 +132,9 @@ class NotificationService {
   }
 
   Future<void> _saveToken(String uid, String token) async {
-    await _firestore.collection('users').doc(uid).update(
+    await _firestore.collection('users').doc(uid).set(
       {'fcmToken': token},
+      SetOptions(merge: true),
     );
   }
 

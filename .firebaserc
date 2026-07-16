@@ -1,6 +1,7 @@
 {
   "projects": {
-    "clubhub": "clubhub-b0a8c"
+    "clubhub": "clubhub-b0a8c",
+    "default": "clubhub-b0a8c"
   },
   "targets": {},
   "etags": {}

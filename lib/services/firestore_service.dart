@@ -4,6 +4,7 @@ import '../models/announcement_model.dart';
 import '../models/club_detail_model.dart';
 import '../models/club_member_model.dart';
 import '../models/club_model.dart';
+import '../models/app_notification_model.dart';
 import '../models/event_model.dart';
 import '../models/home_data_model.dart';
 import '../models/join_request_model.dart';
@@ -55,6 +56,55 @@ class FirestoreService {
         doc.id,
       );
     });
+  }
+
+  Stream<List<AppNotificationItem>> streamLatestNotifications({
+    required String userId,
+    required Map<String, String> clubRoles,
+    int limit = 25,
+  }) {
+    final normalizedUserId = userId.trim();
+    if (normalizedUserId.isEmpty) {
+      return Stream.value(const <AppNotificationItem>[]);
+    }
+
+    return _db
+        .collection('notifications')
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map(
+                (doc) => AppNotificationItem.fromFirestore(doc.data(), doc.id),
+              )
+              .where(
+                (notification) => _notificationMatches(
+                  notification,
+                  userId: normalizedUserId,
+                  clubRoles: clubRoles,
+                ),
+              )
+              .toList(growable: false);
+        });
+  }
+
+  bool _notificationMatches(
+    AppNotificationItem notification, {
+    required String userId,
+    required Map<String, String> clubRoles,
+  }) {
+    return switch (notification.audience) {
+      NotificationAudience.all => true,
+      NotificationAudience.direct =>
+        notification.recipientUid?.trim() == userId,
+      NotificationAudience.clubMembers =>
+        notification.clubId != null &&
+            clubRoles.containsKey(notification.clubId),
+      NotificationAudience.clubExecutives =>
+        notification.clubId != null &&
+            clubRoles[notification.clubId]?.trim().toLowerCase() == 'executive',
+    };
   }
 
   Future<void> saveUser(UserModel user) async {
@@ -113,6 +163,7 @@ class FirestoreService {
             bannerUrl: request.bannerUrl,
           ),
         );
+
     return docRef.id;
   }
 
@@ -178,15 +229,15 @@ class FirestoreService {
       eventId,
       fieldName: 'eventId',
     );
-    
+
     // Also delete associated interview if it exists
     final batch = _db.batch();
     batch.delete(_db.collection('events').doc(normalizedEventId));
     batch.delete(_db.collection('interviews').doc(normalizedEventId));
-    
-    // Note: In a real production app, we might also want to delete registrations, 
+
+    // Note: In a real production app, we might also want to delete registrations,
     // but that could be many documents. Consider a Cloud Function or batch deletion.
-    
+
     await batch.commit();
   }
 
@@ -208,7 +259,10 @@ class FirestoreService {
   Future<Interview?> getInterview(String eventId) async {
     final doc = await _db.collection('interviews').doc(eventId).get();
     if (doc.exists) {
-      return Interview.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+      return Interview.fromFirestore(
+        doc.data() as Map<String, dynamic>,
+        doc.id,
+      );
     }
     return null;
   }
@@ -216,7 +270,10 @@ class FirestoreService {
   Stream<Interview?> streamInterview(String eventId) {
     return _db.collection('interviews').doc(eventId).snapshots().map((doc) {
       if (!doc.exists) return null;
-      return Interview.fromFirestore(doc.data() as Map<String, dynamic>, doc.id);
+      return Interview.fromFirestore(
+        doc.data() as Map<String, dynamic>,
+        doc.id,
+      );
     });
   }
 
@@ -251,9 +308,7 @@ class FirestoreService {
     required RegistrationStatus status,
     String? panelId,
   }) async {
-    final data = <String, dynamic>{
-      'status': status.name,
-    };
+    final data = <String, dynamic>{'status': status.name};
     if (status == RegistrationStatus.called) {
       data['calledAt'] = FieldValue.serverTimestamp();
     }
@@ -270,26 +325,31 @@ class FirestoreService {
         .where('interviewId', isEqualTo: interviewId)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => Registration.fromFirestore(doc.data(), doc.id))
-          .toList();
-    });
+          return snapshot.docs
+              .map((doc) => Registration.fromFirestore(doc.data(), doc.id))
+              .toList();
+        });
   }
 
-  Stream<Registration?> streamUserRegistration(String interviewId, String userId, String? userEmail) {
+  Stream<Registration?> streamUserRegistration(
+    String interviewId,
+    String userId,
+    String? userEmail,
+  ) {
     return _db
         .collection('registrations')
         .where('interviewId', isEqualTo: interviewId)
         .snapshots()
         .map((snapshot) {
-      for (final doc in snapshot.docs) {
-        final reg = Registration.fromFirestore(doc.data(), doc.id);
-        if (reg.candidateId == userId || (userEmail != null && reg.candidateEmail == userEmail)) {
-          return reg;
-        }
-      }
-      return null;
-    });
+          for (final doc in snapshot.docs) {
+            final reg = Registration.fromFirestore(doc.data(), doc.id);
+            if (reg.candidateId == userId ||
+                (userEmail != null && reg.candidateEmail == userEmail)) {
+              return reg;
+            }
+          }
+          return null;
+        });
   }
 
   Stream<List<Registration>> streamPanelRegistrations(
@@ -302,12 +362,12 @@ class FirestoreService {
         .where('panelId', isEqualTo: panelId)
         .snapshots()
         .map((snapshot) {
-      final list = snapshot.docs
-          .map((doc) => Registration.fromFirestore(doc.data(), doc.id))
-          .toList();
-      list.sort((a, b) => (a.slotNumber ?? 0).compareTo(b.slotNumber ?? 0));
-      return list;
-    });
+          final list = snapshot.docs
+              .map((doc) => Registration.fromFirestore(doc.data(), doc.id))
+              .toList();
+          list.sort((a, b) => (a.slotNumber ?? 0).compareTo(b.slotNumber ?? 0));
+          return list;
+        });
   }
 
   Future<void> updateRegistrationSlot({
@@ -364,8 +424,12 @@ class FirestoreService {
         rollNumber: rollNumber,
       );
 
-      futures.add(_db.collection('registrations').doc(registrationId).set(
-          registration.toFirestore(), SetOptions(merge: true)));
+      futures.add(
+        _db
+            .collection('registrations')
+            .doc(registrationId)
+            .set(registration.toFirestore(), SetOptions(merge: true)),
+      );
     }
 
     await Future.wait(futures);
@@ -393,11 +457,13 @@ class FirestoreService {
     final futures = <Future<void>>[];
     for (var i = 0; i < registrations.length; i++) {
       final panelId = panelIds[i % panelIds.length];
-      futures.add(registrations[i].reference.update({
-        'panelId': panelId,
-        'slotNumber': (i ~/ panelIds.length) + 1,
-        'status': RegistrationStatus.scheduled.name,
-      }));
+      futures.add(
+        registrations[i].reference.update({
+          'panelId': panelId,
+          'slotNumber': (i ~/ panelIds.length) + 1,
+          'status': RegistrationStatus.scheduled.name,
+        }),
+      );
     }
     await Future.wait(futures);
   }
@@ -429,7 +495,8 @@ class FirestoreService {
         int dayOffset = 0;
         int candidateIndex = i;
 
-        if (interview.maxCandidatesPerDay != null && interview.maxCandidatesPerDay! > 0) {
+        if (interview.maxCandidatesPerDay != null &&
+            interview.maxCandidatesPerDay! > 0) {
           dayOffset = i ~/ interview.maxCandidatesPerDay!;
           candidateIndex = i % interview.maxCandidatesPerDay!;
         }
@@ -445,10 +512,12 @@ class FirestoreService {
             .add(Duration(days: dayOffset))
             .add(Duration(minutes: totalMinutes));
 
-        futures.add(docs[i].reference.update({
-          'scheduledTime': Timestamp.fromDate(scheduledTime),
-          'status': RegistrationStatus.scheduled.name,
-        }));
+        futures.add(
+          docs[i].reference.update({
+            'scheduledTime': Timestamp.fromDate(scheduledTime),
+            'status': RegistrationStatus.scheduled.name,
+          }),
+        );
       }
       await Future.wait(futures);
     }
@@ -591,6 +660,7 @@ class FirestoreService {
             visibleUntil: request.visibleUntil,
           ),
         );
+
     return docRef.id;
   }
 
@@ -1283,7 +1353,7 @@ class FirestoreService {
     final allAnnouncements = snapshot.docs
         .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
         .toList();
-        
+
     Set<String> memberClubIds = {};
     if (!isGuest) {
       final membershipsSnapshot = await _db
@@ -1295,7 +1365,7 @@ class FirestoreService {
           .where((clubId) => clubId.isNotEmpty)
           .toSet();
     }
-    
+
     final announcements = allAnnouncements.where((announcement) {
       if (announcement.isExpiredInFeed) {
         return false;
@@ -1370,10 +1440,11 @@ class FirestoreService {
         .where('clubId', isEqualTo: normalizedClubId)
         .get();
 
-    final announcements = snapshot.docs
-        .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final announcements =
+        snapshot.docs
+            .map((doc) => Announcement.fromFirestore(doc.data(), doc.id))
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     final cap = limit ?? 0;
     if (cap > 0 && announcements.length > cap) {
@@ -1454,8 +1525,6 @@ class FirestoreService {
       throw ArgumentError.value(value, fieldName, '$fieldName is invalid.');
     }
   }
-
-
 
   String _normalizeAnnouncementVisibility(String rawVisibility) {
     final normalized = _requireTrimmedValue(
@@ -1666,7 +1735,9 @@ class FirestoreService {
     return _fetchEvents();
   }
 
-  Future<List<Event>> _normalizeEventTagsByClubCategory(List<Event> events) async {
+  Future<List<Event>> _normalizeEventTagsByClubCategory(
+    List<Event> events,
+  ) async {
     if (events.isEmpty) {
       return events;
     }

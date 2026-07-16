@@ -4,6 +4,8 @@ const admin = require('firebase-admin');
 
 admin.initializeApp();
 
+const notificationsCollection = () => admin.firestore().collection('notifications');
+
 const createNotificationPayload = ({ topic, title, body, data }) => ({
   topic,
   notification: { title, body },
@@ -11,6 +13,31 @@ const createNotificationPayload = ({ topic, title, body, data }) => ({
   android: { priority: 'high' },
   apns: { payload: { aps: { sound: 'default' } } },
 });
+
+const recordNotification = async ({
+  audience,
+  title,
+  body,
+  screen,
+  clubId = '',
+  clubName = '',
+  recipientUid = '',
+  sourceType = '',
+  sourceId = '',
+}) => {
+  await notificationsCollection().add({
+    audience,
+    title,
+    body,
+    screen,
+    clubId: clubId || '',
+    clubName: clubName || '',
+    recipientUid: recipientUid || '',
+    sourceType: sourceType || '',
+    sourceId: sourceId || '',
+    createdAt: admin.firestore.Timestamp.now(),
+  });
+};
 
 const getSnippet = (message) => {
   if (typeof message !== 'string') {
@@ -37,11 +64,23 @@ exports.onAnnouncementCreated = onDocumentCreated(
       const topic = visibility === 'all'
         ? 'app_all_users'
         : `club_${clubId}_members`;
+      const audience = visibility === 'all' ? 'all' : 'club_members';
+      const body = getSnippet(message);
 
+      await recordNotification({
+        audience,
+        title: `${clubName}: New Notice`,
+        body,
+        screen: 'notices',
+        clubId,
+        clubName,
+        sourceType: 'announcement',
+        sourceId: snap.id,
+      });
       await admin.messaging().send(createNotificationPayload({
         topic,
         title: `${clubName}: New Notice`,
-        body: getSnippet(message),
+        body,
         data: {
           screen: 'notices',
           announcementId: snap.id,
@@ -68,11 +107,23 @@ exports.onEventCreated = onDocumentCreated(
       const title = data.title;
       const venue = data.venue;
       const topic = `club_${clubId}_members`;
+      const body = `${title} at ${venue}`;
+
+      await recordNotification({
+        audience: 'club_members',
+        title: `${clubName}: New Event`,
+        body,
+        screen: 'events',
+        clubId,
+        clubName,
+        sourceType: 'event',
+        sourceId: snap.id,
+      });
 
       await admin.messaging().send(createNotificationPayload({
         topic,
         title: `${clubName}: New Event`,
-        body: `${title} at ${venue}`,
+        body,
         data: {
           screen: 'events',
           eventId: snap.id,
@@ -80,6 +131,61 @@ exports.onEventCreated = onDocumentCreated(
       }));
     } catch (error) {
       console.error('onEventCreated error:', error);
+    }
+  },
+);
+
+exports.onInterviewCreated = onDocumentCreated(
+  'interviews/{interviewId}',
+  async (event) => {
+    try {
+      const snap = event.data;
+      if (!snap.exists) {
+        return;
+      }
+
+      const data = snap.data();
+      const clubId = data.clubId || '';
+      const eventId = data.eventId || snap.id;
+      if (!clubId) {
+        return;
+      }
+
+      const [clubDoc, eventDoc] = await Promise.all([
+        admin.firestore().doc(`clubs/${clubId}`).get(),
+        admin.firestore().doc(`events/${eventId}`).get(),
+      ]);
+
+      const clubName = clubDoc.exists ? clubDoc.data()?.name || 'Club' : 'Club';
+      const eventTitle = eventDoc.exists
+        ? eventDoc.data()?.title || 'Interview'
+        : 'Interview';
+      const topic = `club_${clubId}_members`;
+      const body = `Registration is open for ${eventTitle}`;
+
+      await recordNotification({
+        audience: 'club_members',
+        title: `${clubName}: Interview Open`,
+        body,
+        screen: 'interview',
+        clubId,
+        clubName,
+        sourceType: 'interview',
+        sourceId: snap.id,
+      });
+
+      await admin.messaging().send(createNotificationPayload({
+        topic,
+        title: `${clubName}: Interview Open`,
+        body,
+        data: {
+          screen: 'interview',
+          interviewId: snap.id,
+          clubId,
+        },
+      }));
+    } catch (error) {
+      console.error('onInterviewCreated error:', error);
     }
   },
 );
@@ -99,11 +205,23 @@ exports.onJoinRequestCreated = onDocumentCreated(
       const clubDoc = await admin.firestore().doc(`clubs/${clubId}`).get();
       const clubName = clubDoc.exists ? clubDoc.data()?.name || 'Club' : 'Club';
       const topic = `club_${clubId}_executives`;
+      const body = `${userName} has requested to join`;
+
+      await recordNotification({
+        audience: 'club_executives',
+        title: `${clubName}: Join Request`,
+        body,
+        screen: 'club_settings',
+        clubId,
+        clubName,
+        sourceType: 'join_request',
+        sourceId: snap.id,
+      });
 
       await admin.messaging().send(createNotificationPayload({
         topic,
         title: `${clubName}: Join Request`,
-        body: `${userName} has requested to join`,
+        body,
         data: {
           screen: 'club_settings',
           clubId,
@@ -135,6 +253,20 @@ exports.callInterviewCandidate = onCall(async (request) => {
       throw new HttpsError('not-found', 'User not found.');
     }
 
+    const title = `${clubName || 'Club'}: You're being called!`;
+    const body = `It's your turn for the ${interviewTitle || 'interview'}. Please be ready.`;
+
+    await recordNotification({
+      audience: 'direct',
+      title,
+      body,
+      screen: 'interview_call',
+      recipientUid: candidateUid,
+      clubName: clubName || '',
+      sourceType: 'interview_call',
+      sourceId: interviewId || '',
+    });
+
     const token = userDoc.data()?.fcmToken;
     if (!token) {
       console.warn(`No FCM token for user ${candidateUid}, skipping notification.`);
@@ -144,8 +276,8 @@ exports.callInterviewCandidate = onCall(async (request) => {
     await admin.messaging().send({
       token,
       notification: {
-        title: `${clubName || 'Club'}: You're being called!`,
-        body: `It's your turn for the ${interviewTitle || 'interview'}. Please be ready.`,
+        title,
+        body,
       },
       data: {
         screen: 'interview_call',
@@ -225,3 +357,16 @@ exports.onInterviewCandidateChange = onDocumentWritten(
     }
   },
 );
+// --------------------------------------------------
+// Test function – sends a simple notification to the global topic
+// --------------------------------------------------
+exports.sendTestNotification = onCall(async () => {
+  await admin.messaging().send({
+    topic: 'app_all_users',
+    notification: { title: '🔧 Test', body: 'This is a test from callable function.' },
+    data: { screen: 'events' },
+    android: { priority: 'high' },
+    apns: { payload: { aps: { sound: 'default' } } },
+  });
+  return { success: true };
+});

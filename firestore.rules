@@ -104,6 +104,7 @@ service cloud.firestore {
             'joinedAt',
             'isAdmin',
             'gender',
+            'sessionId',
             'fcmToken',
             'notificationsEnabled',
           ]) &&
@@ -114,6 +115,8 @@ service cloud.firestore {
           request.resource.data.gender is string &&
           request.resource.data.joinedAt == resource.data.joinedAt &&
           request.resource.data.isAdmin == resource.data.isAdmin &&
+          (!request.resource.data.keys().hasAny(['sessionId']) ||
+            request.resource.data.sessionId is string) &&
           (!request.resource.data.keys().hasAny(['fcmToken']) ||
             request.resource.data.fcmToken is string) &&
           (!request.resource.data.keys().hasAny(['notificationsEnabled']) ||
@@ -495,6 +498,11 @@ service cloud.firestore {
       allow create: if isOwner(userId) && userCreateShapeIsValid();
       allow update: if
           (isOwner(userId) && userUpdateShapeIsValid()) || isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
     }
 
     match /memberships/{membershipId} {

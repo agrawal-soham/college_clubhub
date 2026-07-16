@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/theme_provider.dart';
 import '../models/announcement_model.dart';
 import '../models/club_model.dart';
+import '../models/app_notification_model.dart';
 import '../models/event_model.dart';
 import '../models/home_data_model.dart';
 import '../models/user_model.dart';
@@ -20,6 +21,7 @@ import '../widgets/glass_card.dart';
 import '../widgets/neon_background.dart';
 import '../widgets/interview_live_banner.dart';
 import '../widgets/guest_prompt.dart';
+import '../screens/notification_center_screen.dart';
 import '../services/guest_service.dart';
 import 'announcement_form_screen.dart';
 import 'club_detail_screen.dart';
@@ -61,9 +63,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _selectedIndex = widget.initialSelectedIndex;
     _homeFuture = _loadHomeData();
     _announcementsFuture = _loadAnnouncements();
-    NotificationService.instance.homeTabIndexNotifier.addListener(_handleHomeTabIndexChange);
+    NotificationService.instance.homeTabIndexNotifier.addListener(
+      _handleHomeTabIndexChange,
+    );
 
-    final requestedIndex = NotificationService.instance.homeTabIndexNotifier.value;
+    final requestedIndex =
+        NotificationService.instance.homeTabIndexNotifier.value;
     if (requestedIndex != null) {
       _selectedIndex = requestedIndex;
       NotificationService.instance.homeTabIndexNotifier.value = null;
@@ -72,13 +77,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    NotificationService.instance.homeTabIndexNotifier.removeListener(_handleHomeTabIndexChange);
+    NotificationService.instance.homeTabIndexNotifier.removeListener(
+      _handleHomeTabIndexChange,
+    );
     _noticeSearchController.dispose();
     super.dispose();
   }
 
   void _handleHomeTabIndexChange() {
-    final requestedIndex = NotificationService.instance.homeTabIndexNotifier.value;
+    final requestedIndex =
+        NotificationService.instance.homeTabIndexNotifier.value;
     if (requestedIndex == null || !mounted) {
       return;
     }
@@ -98,9 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<List<Announcement>> _loadAnnouncements() {
     final user = _currentUser;
     if (user == null) {
-      return _firestoreService.getAnnouncements(viewerUid: '').then((
-        items,
-      ) {
+      return _firestoreService.getAnnouncements(viewerUid: '').then((items) {
         _announcementsLastUpdatedAt = DateTime.now();
         return items;
       });
@@ -219,7 +225,9 @@ class _HomeScreenState extends State<HomeScreen> {
               elevation: 0,
               type: BottomNavigationBarType.fixed,
               selectedItemColor: isLight ? t.accent : const Color(0xFFD4A017),
-              unselectedItemColor: isLight ? t.secondaryText : const Color(0xFF555555),
+              unselectedItemColor: isLight
+                  ? t.secondaryText
+                  : const Color(0xFF555555),
               selectedFontSize: 10,
               unselectedFontSize: 10,
               items: const [
@@ -253,7 +261,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      floatingActionButton: _selectedIndex == 3 &&
+      floatingActionButton:
+          _selectedIndex == 3 &&
               context.watch<UserMembershipProvider>().roleByClubId.isNotEmpty
           ? FloatingActionButton(
               onPressed: _showAnnouncementClubPicker,
@@ -262,12 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
             )
           : null,
       body: NeonBackground(
-        child: Stack(
-          children: [
-            _buildBody(),
-            const InterviewLiveBanner(),
-          ],
-        ),
+        child: Stack(children: [_buildBody(), const InterviewLiveBanner()]),
       ),
     );
   }
@@ -346,7 +350,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 14),
                 _buildEvents(data.upcomingEvents),
                 const SizedBox(height: 28),
-                _buildSectionHeader('Announcements', '', null),
+                _buildSectionHeader(
+                  'Announcements',
+                  'More',
+                  () => setState(() => _selectedIndex = 3),
+                ),
                 const SizedBox(height: 14),
                 _buildAnnouncements(data.announcements),
               ],
@@ -386,7 +394,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, color: isLight ? t.secondaryText : Colors.white54, size: 20),
+            icon: Icon(
+              Icons.close,
+              color: isLight ? t.secondaryText : Colors.white54,
+              size: 20,
+            ),
             onPressed: () {
               setState(() {
                 _dismissedGuestBanner = true;
@@ -445,9 +457,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: _buildNoticeSearchField(),
-                    ),
+                    Expanded(child: _buildNoticeSearchField()),
                     const SizedBox(width: 12),
                     _buildNoticeSortDropdown(),
                   ],
@@ -596,10 +606,7 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
           value: memberships,
-          child: AnnouncementFormScreen(
-            clubId: club.id,
-            clubName: club.name,
-          ),
+          child: AnnouncementFormScreen(clubId: club.id, clubName: club.name),
         ),
       ),
     );
@@ -634,6 +641,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final avatarText = _resolveAvatarText(snapshot.data);
         final t = context.appTokens;
         final isLight = context.isLightMode;
+        final memberships = context.watch<UserMembershipProvider>();
 
         final themeController = context.watch<ThemeController>();
         return Row(
@@ -678,6 +686,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: isLight ? t.accent : const Color(0xFFD4A017),
                   ),
                 ),
+                if (_currentUser != null)
+                  _buildNotificationBell(
+                    userId: _currentUser!.uid,
+                    clubRoles: memberships.roleByClubId,
+                  ),
                 Container(
                   width: 40,
                   height: 40,
@@ -706,6 +719,65 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildNotificationBell({
+    required String userId,
+    required Map<String, String> clubRoles,
+  }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+
+    return StreamBuilder<List<AppNotificationItem>>(
+      stream: _firestoreService.streamLatestNotifications(
+        userId: userId,
+        clubRoles: clubRoles,
+        limit: 5,
+      ),
+      builder: (context, snapshot) {
+        final hasNotifications = (snapshot.data?.isNotEmpty ?? false);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () {
+                final memberships = context.read<UserMembershipProvider>();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+                      value: memberships,
+                      child: const NotificationCenterScreen(),
+                    ),
+                  ),
+                );
+              },
+              icon: Icon(
+                Icons.notifications_none_outlined,
+                color: isLight ? t.accent : const Color(0xFFD4A017),
+              ),
+            ),
+            if (hasNotifications)
+              Positioned(
+                right: 6,
+                top: 8,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE74C3C),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isLight ? t.surface : const Color(0xFF111111),
+                      width: 1.4,
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },
@@ -873,7 +945,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Stack(
                     children: [
-
                       Positioned(
                         top: 10,
                         right: 10,
@@ -896,7 +967,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-
                     ],
                   ),
                 ),
@@ -948,8 +1018,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildAnnouncements(List<Announcement> announcements) {
+    final limited = announcements.length > 5
+        ? announcements.sublist(0, 5)
+        : announcements;
     return _buildAnnouncementList(
-      announcements,
+      limited,
       hasMemberships: context
           .watch<UserMembershipProvider>()
           .roleByClubId
@@ -1041,7 +1114,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   border: Border.all(
                                     color: isLight
                                         ? t.border
-                                        : announcement.tagColor.withOpacity(0.3),
+                                        : announcement.tagColor.withOpacity(
+                                            0.3,
+                                          ),
                                   ),
                                 ),
                                 child: Text(
@@ -1051,7 +1126,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     fontWeight: FontWeight.w600,
                                     color: isLight
                                         ? t.primaryText
-                                        : announcement.tagColor.withOpacity(0.9),
+                                        : announcement.tagColor.withOpacity(
+                                            0.9,
+                                          ),
                                   ),
                                 ),
                               ),
@@ -1062,10 +1139,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFDF3D7).withOpacity(0.15),
+                                    color: const Color(
+                                      0xFFFDF3D7,
+                                    ).withOpacity(0.15),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: const Color(0xFFD4A017).withOpacity(0.35),
+                                      color: const Color(
+                                        0xFFD4A017,
+                                      ).withOpacity(0.35),
                                     ),
                                   ),
                                   child: const Row(
@@ -1096,17 +1177,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: announcement.isExpiringSoon
-                                        ? const Color(0xFFFEE2E2).withOpacity(0.15)
+                                        ? const Color(
+                                            0xFFFEE2E2,
+                                          ).withOpacity(0.15)
                                         : (isLight
-                                            ? t.inputBackground
-                                            : Colors.white.withOpacity(0.06)),
+                                              ? t.inputBackground
+                                              : Colors.white.withOpacity(0.06)),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: announcement.isExpiringSoon
-                                          ? const Color(0xFFFCA5A5).withOpacity(0.3)
+                                          ? const Color(
+                                              0xFFFCA5A5,
+                                            ).withOpacity(0.3)
                                           : (isLight
-                                              ? t.border
-                                              : Colors.white.withOpacity(0.08)),
+                                                ? t.border
+                                                : Colors.white.withOpacity(
+                                                    0.08,
+                                                  )),
                                     ),
                                   ),
                                   child: Text(
@@ -1117,8 +1204,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                       color: announcement.isExpiringSoon
                                           ? const Color(0xFFFCA5A5)
                                           : (isLight
-                                              ? t.secondaryText
-                                              : Colors.white.withOpacity(0.72)),
+                                                ? t.secondaryText
+                                                : Colors.white.withOpacity(
+                                                    0.72,
+                                                  )),
                                     ),
                                   ),
                                 ),
@@ -1183,7 +1272,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (isExpanded) ...[
                       const SizedBox(height: 12),
                       Divider(
-                        color: isLight ? t.border : Colors.white.withOpacity(0.08),
+                        color: isLight
+                            ? t.border
+                            : Colors.white.withOpacity(0.08),
                         height: 1,
                       ),
                       if (announcement.link.trim().isNotEmpty) ...[
@@ -1214,14 +1305,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
-                            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
+                            color: isLight
+                                ? t.secondaryText
+                                : Colors.white.withOpacity(0.45),
                           ),
                         ),
                         Text(
                           formatLongDate(announcement.createdAt),
                           style: TextStyle(
                             fontSize: 10,
-                            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
+                            color: isLight
+                                ? t.secondaryText
+                                : Colors.white.withOpacity(0.45),
                           ),
                         ),
                       ],
@@ -1367,7 +1462,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     label,
                     style: TextStyle(
-                      color: isLight ? t.primaryText : Colors.white.withOpacity(0.95),
+                      color: isLight
+                          ? t.primaryText
+                          : Colors.white.withOpacity(0.95),
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
@@ -1378,7 +1475,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isLight ? t.secondaryText : Colors.white.withOpacity(0.55),
+                      color: isLight
+                          ? t.secondaryText
+                          : Colors.white.withOpacity(0.55),
                       fontSize: 11,
                     ),
                   ),
@@ -1461,7 +1560,9 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: isLight ? t.surface : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.07)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.07),
+        ),
       ),
       child: Column(
         children: [
@@ -1538,11 +1639,15 @@ class _HomeScreenState extends State<HomeScreen> {
         fillColor: isLight ? t.inputBackground : const Color(0xFF1A1A1A),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: isLight ? t.border : Colors.white.withOpacity(0.06)),
+          borderSide: BorderSide(
+            color: isLight ? t.border : Colors.white.withOpacity(0.06),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: const BorderRadius.all(Radius.circular(14)),
-          borderSide: BorderSide(color: isLight ? t.accent : const Color(0xFFD4A017)),
+          borderSide: BorderSide(
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
         ),
       ),
     );
@@ -1557,7 +1662,9 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: isLight ? t.surface : const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.06)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.06),
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<_NoticeSort>(
@@ -1570,14 +1677,8 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.w600,
           ),
           items: const [
-            DropdownMenuItem(
-              value: _NoticeSort.newest,
-              child: Text('Newest'),
-            ),
-            DropdownMenuItem(
-              value: _NoticeSort.oldest,
-              child: Text('Oldest'),
-            ),
+            DropdownMenuItem(value: _NoticeSort.newest, child: Text('Newest')),
+            DropdownMenuItem(value: _NoticeSort.oldest, child: Text('Oldest')),
             DropdownMenuItem(
               value: _NoticeSort.expiringSoon,
               child: Text('Expiring'),
@@ -1648,7 +1749,9 @@ class _HomeScreenState extends State<HomeScreen> {
         selected: isSelected,
         onSelected: (_) => onTap(),
         backgroundColor: isLight ? t.inputBackground : const Color(0xFF1A1A1A),
-        selectedColor: isLight ? t.accent : const Color(0xFFD4A017).withOpacity(0.16),
+        selectedColor: isLight
+            ? t.accent
+            : const Color(0xFFD4A017).withOpacity(0.16),
         checkmarkColor: Colors.white,
         labelStyle: TextStyle(
           color: isSelected
