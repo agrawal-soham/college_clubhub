@@ -238,39 +238,80 @@ exports.onJoinRequestCreated = onDocumentCreated(
 /**
  * Callable function: sends a targeted push notification to a specific candidate
  * when it's their turn for the interview.
+ * Supports candidate lookup by both UID and email.
  */
 exports.callInterviewCandidate = onCall(async (request) => {
   try {
-    const { candidateUid, interviewTitle, clubName, interviewId } = request.data;
+    const { candidateUid, candidateEmail, interviewTitle, clubName, interviewId } = request.data;
 
-    if (!candidateUid || !interviewId) {
-      throw new HttpsError('invalid-argument', 'candidateUid and interviewId are required.');
+    if ((!candidateUid && !candidateEmail) || !interviewId) {
+      throw new HttpsError('invalid-argument', 'candidateUid or candidateEmail, and interviewId are required.');
     }
 
-    // Look up the candidate's FCM token
-    const userDoc = await admin.firestore().doc(`users/${candidateUid}`).get();
-    if (!userDoc.exists) {
-      throw new HttpsError('not-found', 'User not found.');
+    let targetUid = candidateUid || '';
+    let userDoc = null;
+
+    if (targetUid && !targetUid.startsWith('temp_')) {
+      const docSnap = await admin.firestore().doc(`users/${targetUid}`).get();
+      if (docSnap.exists) {
+        userDoc = docSnap;
+      }
+    }
+
+    if (!userDoc && candidateEmail) {
+      const querySnap = await admin
+        .firestore()
+        .collection('users')
+        .where('email', '==', candidateEmail.trim().toLowerCase())
+        .limit(1)
+        .get();
+
+      if (!querySnap.empty) {
+        userDoc = querySnap.docs[0];
+        targetUid = userDoc.id;
+      }
+    }
+
+    if (!userDoc && candidateEmail) {
+      // Also try raw email case match
+      const querySnap = await admin
+        .firestore()
+        .collection('users')
+        .where('email', '==', candidateEmail.trim())
+        .limit(1)
+        .get();
+
+      if (!querySnap.empty) {
+        userDoc = querySnap.docs[0];
+        targetUid = userDoc.id;
+      }
     }
 
     const title = `${clubName || 'Club'}: You're being called!`;
     const body = `It's your turn for the ${interviewTitle || 'interview'}. Please be ready.`;
 
-    await recordNotification({
-      audience: 'direct',
-      title,
-      body,
-      screen: 'interview_call',
-      recipientUid: candidateUid,
-      clubName: clubName || '',
-      sourceType: 'interview_call',
-      sourceId: interviewId || '',
-    });
+    if (targetUid && !targetUid.startsWith('temp_')) {
+      await recordNotification({
+        audience: 'direct',
+        title,
+        body,
+        screen: 'interview_call',
+        recipientUid: targetUid,
+        clubName: clubName || '',
+        sourceType: 'interview_call',
+        sourceId: interviewId || '',
+      });
+    }
+
+    if (!userDoc) {
+      console.warn(`No user profile found for UID ${candidateUid} / email ${candidateEmail}, notification recorded if UID available.`);
+      return { success: false, reason: 'user_not_found' };
+    }
 
     const token = userDoc.data()?.fcmToken;
     if (!token) {
-      console.warn(`No FCM token for user ${candidateUid}, skipping notification.`);
-      return { success: false, reason: 'no_token' };
+      console.warn(`No FCM token for user ${targetUid}, skipping push notification.`);
+      return { success: true, reason: 'no_token' };
     }
 
     await admin.messaging().send({
@@ -296,9 +337,9 @@ exports.callInterviewCandidate = onCall(async (request) => {
 });
 
 /**
- * Firestore trigger: when the currentCandidateId field changes on an interview
- * document, broadcast to all app users so the "currently interviewing" banner
- * can update in real time.
+ * Firestore trigger: when an interview document is written,
+ * 1. Broadcast to all users if interview status changed to 'live'.
+ * 2. Broadcast active candidate changes for in-app banner.
  */
 exports.onInterviewCandidateChange = onDocumentWritten(
   'interviews/{interviewId}',
@@ -307,7 +348,58 @@ exports.onInterviewCandidateChange = onDocumentWritten(
       const beforeData = event.data.before?.data();
       const afterData = event.data.after?.data();
 
-      // Only fire when currentCandidateId actually changes
+      if (!afterData) {
+        return;
+      }
+
+      const clubId = afterData.clubId || '';
+      let clubName = 'Club';
+      let eventTitle = 'Interview';
+
+      if (clubId) {
+        const clubDoc = await admin.firestore().doc(`clubs/${clubId}`).get();
+        if (clubDoc.exists) {
+          clubName = clubDoc.data()?.name || 'Club';
+        }
+      }
+
+      const eventId = afterData.eventId || event.params.interviewId;
+      if (eventId) {
+        const eventDoc = await admin.firestore().doc(`events/${eventId}`).get();
+        if (eventDoc.exists) {
+          eventTitle = eventDoc.data()?.title || 'Interview';
+        }
+      }
+
+      // Check if status changed to 'live'
+      if (beforeData?.status !== 'live' && afterData?.status === 'live') {
+        const liveTitle = `${clubName}: Interview is LIVE!`;
+        const liveBody = `${eventTitle} interviews are now live!`;
+
+        await recordNotification({
+          audience: 'all',
+          title: liveTitle,
+          body: liveBody,
+          screen: 'events',
+          clubId,
+          clubName,
+          sourceType: 'interview_live',
+          sourceId: event.params.interviewId,
+        });
+
+        await admin.messaging().send(createNotificationPayload({
+          topic: 'app_all_users',
+          title: liveTitle,
+          body: liveBody,
+          data: {
+            screen: 'events',
+            interviewId: event.params.interviewId,
+            clubId,
+          },
+        }));
+      }
+
+      // Only fire live candidate updates when activeCandidates / currentCandidateId actually changes
       if (beforeData?.currentCandidateId === afterData?.currentCandidateId) {
         return;
       }
@@ -317,19 +409,9 @@ exports.onInterviewCandidateChange = onDocumentWritten(
         return;
       }
 
-      const clubId = afterData.clubId || '';
-      let clubName = 'Club';
-      if (clubId) {
-        const clubDoc = await admin.firestore().doc(`clubs/${clubId}`).get();
-        if (clubDoc.exists) {
-          clubName = clubDoc.data()?.name || 'Club';
-        }
-      }
-
       const candidateName = afterData.currentCandidateName || 'A candidate';
       const panelId = afterData.currentPanelId || '';
 
-      // Find the panel name from the panels array
       let panelName = panelId;
       const panels = afterData.panels || [];
       const panel = panels.find((p) => p.id === panelId);
@@ -337,8 +419,6 @@ exports.onInterviewCandidateChange = onDocumentWritten(
         panelName = panel.name || panelId;
       }
 
-      // Send a data-only message to all users (no visible notification,
-      // just data for the in-app live banner)
       await admin.messaging().send({
         topic: 'app_all_users',
         data: {
@@ -357,6 +437,7 @@ exports.onInterviewCandidateChange = onDocumentWritten(
     }
   },
 );
+
 // --------------------------------------------------
 // Test function – sends a simple notification to the global topic
 // --------------------------------------------------

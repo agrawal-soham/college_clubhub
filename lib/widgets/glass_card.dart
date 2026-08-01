@@ -10,6 +10,7 @@ class GlassCard extends StatelessWidget {
   final String? imageAssetPath;
   final String? clubName;
   final int? memberCount; // ← ADD
+  final BoxBorder? border;
 
   const GlassCard({
     super.key,
@@ -20,6 +21,7 @@ class GlassCard extends StatelessWidget {
     this.imageAssetPath,
     this.clubName,
     this.memberCount, // ← ADD
+    this.border,
   });
 
   @override
@@ -120,7 +122,7 @@ class GlassCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: isLight ? t.surface : const Color(0xFF1C1C1C),
           borderRadius: BorderRadius.circular(borderRadius),
-          border: Border.all(
+          border: border ?? Border.all(
             color: isLight ? t.border : Colors.white.withOpacity(0.08),
             width: 1,
           ),

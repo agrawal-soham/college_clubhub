@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -430,17 +431,27 @@ class _EventsScreenState extends State<EventsScreen> {
       return _buildEmptyState('No events found for this filter.');
     }
 
+    final sortedEvents = List<Event>.from(events)..sort((a, b) {
+      final aIsLive = a.status == EventStatus.live;
+      final bIsLive = b.status == EventStatus.live;
+      if (aIsLive && !bIsLive) return -1;
+      if (!aIsLive && bIsLive) return 1;
+      return a.date.compareTo(b.date);
+    });
+
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      itemCount: events.length,
+      itemCount: sortedEvents.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _buildEventCard(events[index]),
+      itemBuilder: (context, index) => _buildEventCard(sortedEvents[index]),
     );
   }
 
   Widget _buildEventCard(Event event) {
     final t = context.appTokens;
     final isLight = context.isLightMode;
+    final isLive = event.status == EventStatus.live;
+
     return GestureDetector(
       onTap: () {
         final targetScreen = event.type == EventType.interview
@@ -459,36 +470,110 @@ class _EventsScreenState extends State<EventsScreen> {
       },
       child: GlassCard(
         padding: const EdgeInsets.all(16),
+        border: isLive
+            ? Border.all(color: const Color(0xFFEF5350).withOpacity(0.7), width: 1.5)
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: isLight ? const Color(0xFFFDF3D7) : event.accentColor.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isLight ? t.border : event.accentColor.withOpacity(0.5),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: isLive
+                            ? const Color(0xFFEF5350).withOpacity(0.15)
+                            : (isLight ? const Color(0xFFFDF3D7) : event.accentColor.withOpacity(0.2)),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isLive
+                              ? const Color(0xFFEF5350)
+                              : (isLight ? t.border : event.accentColor.withOpacity(0.5)),
+                        ),
+                      ),
+                      child: Icon(
+                        event.type == EventType.interview ? Icons.groups_outlined : Icons.event_outlined,
+                        color: isLive
+                            ? const Color(0xFFEF5350)
+                            : (isLight ? t.accent : const Color(0xFFD4A017)),
+                        size: 22,
+                      ),
                     ),
-                  ),
-                  child: Center(
-                  ),
+                    if (isLive)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEF5350),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF0D0D0D), width: 2),
+                          ),
+                        ).animate(onPlay: (c) => c.repeat()).fadeIn(duration: 500.ms).then().fadeOut(duration: 500.ms),
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        event.title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isLight ? t.primaryText : Colors.white,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              event.title,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: isLight ? t.primaryText : Colors.white,
+                              ),
+                            ),
+                          ),
+                          if (isLive) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF5350).withOpacity(0.18),
+                                border: Border.all(
+                                  color: const Color(0xFFEF5350),
+                                  width: 1,
+                                ),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFEF5350),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ).animate(onPlay: (c) => c.repeat()).fadeIn(duration: 600.ms).then().fadeOut(duration: 600.ms),
+                                  const SizedBox(width: 4),
+                                  const Text(
+                                    'LIVE',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFEF5350),
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Row(

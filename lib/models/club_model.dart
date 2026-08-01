@@ -77,6 +77,10 @@ class Club {
     if (lowerId == 'sgm' || lowerName == 'sgm' || lowerName.contains('sgm')) return 'assets/sgm.png';
     if (lowerId == 'tes' || lowerName == 'tes' || lowerName.contains('tes')) return 'assets/tes.png';
     if (lowerId.contains('uthaan') || lowerName.contains('uthaan')) return 'assets/uthaan.png';
+    if (lowerId.contains('gdg') || lowerName.contains('gdg'))
+      return 'assets/gdg.png';
+    if (lowerId.contains('hindi') || lowerName.contains('hindi'))
+      return 'assets/hindi_club.png';
 
     return null;
   }

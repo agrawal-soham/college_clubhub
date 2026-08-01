@@ -593,9 +593,14 @@ class FirestoreService {
     required String interviewId,
     required String status,
   }) async {
-    await _db.collection('interviews').doc(interviewId).update({
+    final batch = _db.batch();
+    batch.update(_db.collection('interviews').doc(interviewId), {
       'status': status,
     });
+    batch.update(_db.collection('events').doc(interviewId), {
+      'status': status,
+    });
+    await batch.commit();
   }
 
   /// Updates the live update message for the interview.

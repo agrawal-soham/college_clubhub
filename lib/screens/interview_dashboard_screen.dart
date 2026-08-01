@@ -715,6 +715,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
             .httpsCallable('callInterviewCandidate')
             .call({
           'candidateUid': reg.candidateId,
+          'candidateEmail': reg.candidateEmail,
           'interviewTitle': widget.event.title,
           'clubName': widget.event.clubName,
           'interviewId': interview.id,

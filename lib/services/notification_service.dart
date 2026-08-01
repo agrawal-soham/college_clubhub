@@ -7,8 +7,14 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 // Note: iOS Push Notifications and Background Modes (Remote Notifications)
 // must be enabled in Xcode and an APNs key must be uploaded to Firebase Console.
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+
 import '../models/club_model.dart';
+import '../providers/user_membership_provider.dart';
 import '../screens/club_settings_screen.dart';
+import 'firestore_service.dart';
+import 'membership_service.dart';
 
 class NotificationService {
   NotificationService._();
@@ -302,6 +308,7 @@ class _ClubSettingsLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       future: FirebaseFirestore.instance.collection('clubs').doc(clubId).get(),
       builder: (context, snapshot) {
@@ -325,7 +332,22 @@ class _ClubSettingsLoader extends StatelessWidget {
         }
 
         final club = Club.fromFirestore(data, clubId);
-        return ClubSettingsScreen(clubId: clubId, initialClub: club);
+        Widget screen = ClubSettingsScreen(clubId: clubId, initialClub: club);
+
+        try {
+          context.read<UserMembershipProvider>();
+        } catch (_) {
+          screen = ChangeNotifierProvider<UserMembershipProvider>(
+            create: (_) => UserMembershipProvider(
+              userId: uid,
+              membershipService: MembershipService(),
+              firestoreService: FirestoreService(),
+            )..refresh(),
+            child: screen,
+          );
+        }
+
+        return screen;
       },
     );
   }
