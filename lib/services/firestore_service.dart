@@ -597,9 +597,7 @@ class FirestoreService {
     batch.update(_db.collection('interviews').doc(interviewId), {
       'status': status,
     });
-    batch.update(_db.collection('events').doc(interviewId), {
-      'status': status,
-    });
+    batch.update(_db.collection('events').doc(interviewId), {'status': status});
     await batch.commit();
   }
 
@@ -1325,8 +1323,23 @@ class FirestoreService {
     int limit = 20,
   }) async {
     final events = await _fetchEvents(clubId: clubId);
-    final upcoming = events.where((event) => !event.isPast).toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
+    final upcoming = events
+        .where(
+          (event) =>
+              !event.isPast ||
+              (event.type == EventType.interview &&
+                  event.status == EventStatus.live),
+        )
+        .toList()
+      ..sort((a, b) {
+        final aIsLiveInterview =
+            a.type == EventType.interview && a.status == EventStatus.live;
+        final bIsLiveInterview =
+            b.type == EventType.interview && b.status == EventStatus.live;
+        if (aIsLiveInterview && !bIsLiveInterview) return -1;
+        if (!aIsLiveInterview && bIsLiveInterview) return 1;
+        return a.date.compareTo(b.date);
+      });
 
     if (upcoming.length > limit) {
       return upcoming.take(limit).toList();
@@ -1738,6 +1751,18 @@ class FirestoreService {
 
   Future<List<Event>> getAllEvents() async {
     return _fetchEvents();
+  }
+
+  Stream<List<Event>> streamAllEvents() {
+    return _db.collection('events').snapshots().asyncMap((snapshot) async {
+      final events = snapshot.docs
+          .map((doc) => Event.fromFirestore(doc.data(), doc.id))
+          .where((event) => event.title.trim().isNotEmpty)
+          .toList();
+      final normalizedEvents = await _normalizeEventTagsByClubCategory(events);
+      normalizedEvents.sort((a, b) => a.date.compareTo(b.date));
+      return normalizedEvents;
+    });
   }
 
   Future<List<Event>> _normalizeEventTagsByClubCategory(

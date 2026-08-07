@@ -208,7 +208,7 @@ class _NotificationTile extends StatelessWidget {
       'notices' => Icons.campaign_outlined,
       'club_settings' => Icons.admin_panel_settings_outlined,
       'interview_call' => Icons.person_search_outlined,
-      'interview' => Icons.work_outline,
+      'interview' || 'interview_live' => Icons.work_outline,
       _ => Icons.notifications_none_outlined,
     };
   }
@@ -219,7 +219,7 @@ class _NotificationTile extends StatelessWidget {
       'notices' => isLight ? const Color(0xFF8B5A00) : const Color(0xFFD4A017),
       'club_settings' => const Color(0xFF7C5CFF),
       'interview_call' => const Color(0xFF2BB673),
-      'interview' => const Color(0xFF2BB673),
+      'interview' || 'interview_live' => const Color(0xFFEF5350),
       _ => isLight ? const Color(0xFF6B7280) : Colors.white70,
     };
   }

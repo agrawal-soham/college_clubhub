@@ -6,6 +6,7 @@ import '../models/club_model.dart';
 import '../models/requests/create_club_request.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 
 class ClubFormScreen extends StatefulWidget {
   const ClubFormScreen({super.key, this.existingClub});
@@ -120,16 +121,20 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     final memberships = context.watch<UserMembershipProvider>();
     final isAllowed = widget.isEditMode
         ? memberships.isAppAdmin
         : memberships.isAppAdmin;
 
     if (memberships.isLoading && !memberships.hasLoaded) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0D0D0D),
+      return Scaffold(
+        backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          child: CircularProgressIndicator(
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
         ),
       );
     }
@@ -151,19 +156,21 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
         });
       }
 
-      return const Scaffold(
-        backgroundColor: Color(0xFF0D0D0D),
+      return Scaffold(
+        backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          child: CircularProgressIndicator(
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: Text(widget.isEditMode ? 'Edit Club' : 'Create Club'),
       ),
       body: SafeArea(
@@ -276,7 +283,9 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _save,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFD4A017),
+                      backgroundColor: isLight
+                          ? t.accent
+                          : const Color(0xFFD4A017),
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
@@ -303,12 +312,14 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
   }
 
   Widget _buildLabel(String text) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Text(
       text,
       style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        color: Colors.white.withOpacity(0.45),
+        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
         letterSpacing: 1.2,
       ),
     );
@@ -320,20 +331,26 @@ class _ClubFormScreenState extends State<ClubFormScreen> {
     required String? Function(String?) validator,
     int maxLines = 1,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
+        color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.07),
+        ),
       ),
       child: TextFormField(
         controller: controller,
         validator: validator,
         maxLines: maxLines,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: isLight ? t.primaryText : Colors.white),
         decoration: InputDecoration(
           hintText: hintText,
-          hintStyle: TextStyle(color: Colors.white.withOpacity(0.25)),
+          hintStyle: TextStyle(
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.25),
+          ),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,

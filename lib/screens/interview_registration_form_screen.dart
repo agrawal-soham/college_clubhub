@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/interview_model.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 
 class InterviewRegistrationFormScreen extends StatefulWidget {
   const InterviewRegistrationFormScreen({
@@ -31,11 +32,13 @@ class _InterviewRegistrationFormScreenState
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: const Text('Registration Form'),
         elevation: 0,
       ),
@@ -49,8 +52,8 @@ class _InterviewRegistrationFormScreenState
               children: [
                 Text(
                   widget.eventTitle,
-                  style: const TextStyle(
-                    color: Color(0xFFD4A017),
+                  style: TextStyle(
+                    color: isLight ? t.accent : const Color(0xFFD4A017),
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                   ),
@@ -59,7 +62,9 @@ class _InterviewRegistrationFormScreenState
                 Text(
                   'Fill in the form below to register for this interview.',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.5),
                     fontSize: 13,
                   ),
                 ),
@@ -78,7 +83,9 @@ class _InterviewRegistrationFormScreenState
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFD4A017),
+                      backgroundColor: isLight
+                          ? t.accent
+                          : const Color(0xFFD4A017),
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -94,8 +101,10 @@ class _InterviewRegistrationFormScreenState
                               color: Colors.black,
                             ),
                           )
-                        : const Text('SUBMIT REGISTRATION',
-                            style: TextStyle(fontWeight: FontWeight.w600)),
+                        : const Text(
+                            'SUBMIT REGISTRATION',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
                   ),
                 ),
               ],
@@ -126,6 +135,8 @@ class _InterviewRegistrationFormScreenState
   }
 
   Widget _buildLabel(String text, bool required) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Row(
       children: [
         Text(
@@ -133,31 +144,39 @@ class _InterviewRegistrationFormScreenState
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: Colors.white.withOpacity(0.45),
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
             letterSpacing: 1.2,
           ),
         ),
         if (required) ...[
           const SizedBox(width: 4),
-          const Text('*',
-              style: TextStyle(color: Color(0xFFEF5350), fontSize: 13)),
+          const Text(
+            '*',
+            style: TextStyle(color: Color(0xFFEF5350), fontSize: 13),
+          ),
         ],
       ],
     );
   }
 
   Widget _buildTextField(InterviewFormField field) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
+        color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.07),
+        ),
       ),
       child: TextFormField(
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: isLight ? t.primaryText : Colors.white),
         decoration: InputDecoration(
           hintText: 'Enter ${field.label.toLowerCase()}',
-          hintStyle: TextStyle(color: Colors.white.withOpacity(0.25)),
+          hintStyle: TextStyle(
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.25),
+          ),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -178,27 +197,30 @@ class _InterviewRegistrationFormScreenState
   }
 
   Widget _buildSelectField(InterviewFormField field) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     final options = field.options ?? [];
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
+        color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.07),
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: DropdownButtonFormField<String>(
-        dropdownColor: const Color(0xFF2A2A2A),
-        style: const TextStyle(color: Colors.white),
-        decoration: const InputDecoration(
-          border: InputBorder.none,
+        dropdownColor: isLight ? t.surface : const Color(0xFF2A2A2A),
+        style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+        decoration: const InputDecoration(border: InputBorder.none),
+        hint: Text(
+          'Select ${field.label.toLowerCase()}',
+          style: TextStyle(
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.25),
+          ),
         ),
-        hint: Text('Select ${field.label.toLowerCase()}',
-            style: TextStyle(color: Colors.white.withOpacity(0.25))),
         items: options
-            .map((opt) => DropdownMenuItem(
-                  value: opt,
-                  child: Text(opt),
-                ))
+            .map((opt) => DropdownMenuItem(value: opt, child: Text(opt)))
             .toList(),
         validator: (value) {
           if (field.required && (value == null || value.isEmpty)) {
@@ -215,6 +237,8 @@ class _InterviewRegistrationFormScreenState
   }
 
   Widget _buildCheckboxField(InterviewFormField field) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return StatefulBuilder(
       builder: (context, setLocalState) {
         final checked = _formValues[field.id] == true;
@@ -227,19 +251,21 @@ class _InterviewRegistrationFormScreenState
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFF1F1F1F),
+              color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withOpacity(0.07)),
+              border: Border.all(
+                color: isLight ? t.border : Colors.white.withOpacity(0.07),
+              ),
             ),
             child: Row(
               children: [
                 Icon(
-                  checked
-                      ? Icons.check_box
-                      : Icons.check_box_outline_blank,
+                  checked ? Icons.check_box : Icons.check_box_outline_blank,
                   color: checked
-                      ? const Color(0xFFD4A017)
-                      : Colors.white.withOpacity(0.3),
+                      ? (isLight ? t.accent : const Color(0xFFD4A017))
+                      : (isLight
+                            ? t.secondaryText
+                            : Colors.white.withOpacity(0.3)),
                   size: 22,
                 ),
                 const SizedBox(width: 12),
@@ -247,7 +273,9 @@ class _InterviewRegistrationFormScreenState
                   child: Text(
                     field.label,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.8),
+                      color: isLight
+                          ? t.primaryText
+                          : Colors.white.withOpacity(0.8),
                       fontSize: 14,
                     ),
                   ),

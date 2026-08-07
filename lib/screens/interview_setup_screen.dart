@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/interview_model.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 
 class InterviewSetupScreen extends StatefulWidget {
   const InterviewSetupScreen({
@@ -36,8 +37,9 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   ];
 
   // Scheduling
-  DateTime _interviewStartTime =
-      DateTime.now().add(const Duration(days: 8, hours: 10));
+  DateTime _interviewStartTime = DateTime.now().add(
+    const Duration(days: 8, hours: 10),
+  );
   int _slotDurationMinutes = 10;
   int _breakDurationMinutes = 5;
   int _breakAfterEveryNSlots = 5;
@@ -76,22 +78,26 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
 
         _panels.clear();
         for (final p in existing.panels) {
-          _panels.add(_EditablePanel(
-            id: p.id,
-            nameController: TextEditingController(text: p.name),
-            roomController: TextEditingController(text: p.room),
-          ));
+          _panels.add(
+            _EditablePanel(
+              id: p.id,
+              nameController: TextEditingController(text: p.name),
+              roomController: TextEditingController(text: p.room),
+            ),
+          );
         }
 
         if (_panels.isEmpty) {
-          _panels.add(_EditablePanel(
-            nameController: TextEditingController(text: 'Panel 1'),
-            roomController: TextEditingController(),
-          ));
+          _panels.add(
+            _EditablePanel(
+              nameController: TextEditingController(text: 'Panel 1'),
+              roomController: TextEditingController(),
+            ),
+          );
         }
       });
     }
-    
+
     setState(() {
       _isLoading = false;
     });
@@ -109,107 +115,131 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: const Text('Configure Interview'),
         elevation: 0,
       ),
       body: SafeArea(
-        child: _isLoading 
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFFD4A017)))
-          : SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Section 1: Registration Setup
-              _sectionTitle('Registration Setup'),
-              const SizedBox(height: 14),
-              _buildGoogleFormUrlField(),
-              _buildDeadlinePicker(),
-              const SizedBox(height: 28),
+        child: _isLoading
+            ? Center(
+                child: CircularProgressIndicator(
+                  color: isLight ? t.accent : const Color(0xFFD4A017),
+                ),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Section 1: Registration Setup
+                    _sectionTitle('Registration Setup'),
+                    const SizedBox(height: 14),
+                    _buildGoogleFormUrlField(),
+                    _buildDeadlinePicker(),
+                    const SizedBox(height: 28),
 
-              // Section 3: Panels
-              _sectionTitle('Panels'),
-              const SizedBox(height: 14),
-              ..._panels.asMap().entries.map(
-                  (entry) => _buildPanelEditor(entry.key, entry.value)),
-              _addButton('Add Panel', () {
-                setState(() {
-                  _panels.add(_EditablePanel(
-                    nameController: TextEditingController(
-                        text: 'Panel ${_panels.length + 1}'),
-                    roomController: TextEditingController(),
-                  ));
-                });
-              }),
-              const SizedBox(height: 28),
-
-              // Section 4: Time Configuration
-              _sectionTitle('Time Configuration'),
-              const SizedBox(height: 14),
-              _buildStartTimePicker(),
-              const SizedBox(height: 14),
-              _buildNumberField(
-                  'Slot Duration (minutes)', _slotDurationMinutes, (v) {
-                setState(() => _slotDurationMinutes = v);
-              }),
-              const SizedBox(height: 14),
-              _buildNumberField(
-                  'Break Duration (minutes)', _breakDurationMinutes, (v) {
-                setState(() => _breakDurationMinutes = v);
-              }),
-              const SizedBox(height: 14),
-              _buildNumberField(
-                  'Break After Every N Candidates', _breakAfterEveryNSlots,
-                  (v) {
-                setState(() => _breakAfterEveryNSlots = v);
-              }),
-              const SizedBox(height: 14),
-              _buildNumberField(
-                  'Max Candidates Per Day (0 = Unlimited)', _maxCandidatesPerDay ?? 0,
-                  (v) {
-                setState(() => _maxCandidatesPerDay = v > 0 ? v : null);
-              }),
-
-              if (_errorText != null) ...[
-                const SizedBox(height: 16),
-                Text(_errorText!,
-                    style: const TextStyle(color: Color(0xFFFF8A8A))),
-              ],
-
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFD4A017),
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    // Section 3: Panels
+                    _sectionTitle('Panels'),
+                    const SizedBox(height: 14),
+                    ..._panels.asMap().entries.map(
+                      (entry) => _buildPanelEditor(entry.key, entry.value),
                     ),
-                  ),
-                  child: _isSaving
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.black,
+                    _addButton('Add Panel', () {
+                      setState(() {
+                        _panels.add(
+                          _EditablePanel(
+                            nameController: TextEditingController(
+                              text: 'Panel ${_panels.length + 1}',
+                            ),
+                            roomController: TextEditingController(),
                           ),
-                        )
-                      : const Text('SAVE INTERVIEW CONFIG',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
+                        );
+                      });
+                    }),
+                    const SizedBox(height: 28),
+
+                    // Section 4: Time Configuration
+                    _sectionTitle('Time Configuration'),
+                    const SizedBox(height: 14),
+                    _buildStartTimePicker(),
+                    const SizedBox(height: 14),
+                    _buildNumberField(
+                      'Slot Duration (minutes)',
+                      _slotDurationMinutes,
+                      (v) {
+                        setState(() => _slotDurationMinutes = v);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    _buildNumberField(
+                      'Break Duration (minutes)',
+                      _breakDurationMinutes,
+                      (v) {
+                        setState(() => _breakDurationMinutes = v);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    _buildNumberField(
+                      'Break After Every N Candidates',
+                      _breakAfterEveryNSlots,
+                      (v) {
+                        setState(() => _breakAfterEveryNSlots = v);
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    _buildNumberField(
+                      'Max Candidates Per Day (0 = Unlimited)',
+                      _maxCandidatesPerDay ?? 0,
+                      (v) {
+                        setState(() => _maxCandidatesPerDay = v > 0 ? v : null);
+                      },
+                    ),
+
+                    if (_errorText != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _errorText!,
+                        style: const TextStyle(color: Color(0xFFFF8A8A)),
+                      ),
+                    ],
+
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _isSaving ? null : _save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFD4A017),
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: _isSaving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.black,
+                                ),
+                              )
+                            : const Text(
+                                'SAVE INTERVIEW CONFIG',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -217,12 +247,14 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   // --- UI Builders ---
 
   Widget _sectionTitle(String text) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 17,
         fontWeight: FontWeight.bold,
-        color: Colors.white,
+        color: isLight ? t.primaryText : Colors.white,
       ),
     );
   }
@@ -255,13 +287,17 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   }
 
   Widget _buildPanelEditor(int index, _EditablePanel panel) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
+        color: isLight ? t.surface : const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.06),
+        ),
       ),
       child: Column(
         children: [
@@ -277,8 +313,13 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
               if (_panels.length > 1) ...[
                 const SizedBox(width: 10),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline,
-                      color: Color(0xFF8B1A1A), size: 20),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    color: isLight
+                        ? const Color(0xFF8B1A1A)
+                        : const Color(0xFF8B1A1A),
+                    size: 20,
+                  ),
                   onPressed: () {
                     setState(() {
                       panel.nameController.dispose();
@@ -301,40 +342,56 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     );
   }
 
-  Widget _buildNumberField(String label, int value, ValueChanged<int> onChanged) {
+  Widget _buildNumberField(
+    String label,
+    int value,
+    ValueChanged<int> onChanged,
+  ) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Row(
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _label(label.toUpperCase()),
-              const SizedBox(height: 4),
-            ],
+            children: [_label(label.toUpperCase()), const SizedBox(height: 4)],
           ),
         ),
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1F1F1F),
+            color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.07)),
+            border: Border.all(
+              color: isLight ? t.border : Colors.white.withOpacity(0.07),
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                icon: const Icon(Icons.remove, color: Colors.white54, size: 18),
+                icon: Icon(
+                  Icons.remove,
+                  color: isLight ? t.secondaryText : Colors.white54,
+                  size: 18,
+                ),
                 onPressed: () {
                   if (value > 1) onChanged(value - 1);
                 },
               ),
-              Text('$value',
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15)),
+              Text(
+                '$value',
+                style: TextStyle(
+                  color: isLight ? t.primaryText : Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
               IconButton(
-                icon: const Icon(Icons.add, color: Colors.white54, size: 18),
+                icon: Icon(
+                  Icons.add,
+                  color: isLight ? t.secondaryText : Colors.white54,
+                  size: 18,
+                ),
                 onPressed: () => onChanged(value + 1),
               ),
             ],
@@ -349,6 +406,8 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     required String hint,
     required String label,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -356,19 +415,30 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF1F1F1F),
+            color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withOpacity(0.07)),
+            border: Border.all(
+              color: isLight ? t.border : Colors.white.withOpacity(0.07),
+            ),
           ),
           child: TextField(
             controller: controller,
-            style: const TextStyle(color: Colors.white, fontSize: 14),
+            style: TextStyle(
+              color: isLight ? t.primaryText : Colors.white,
+              fontSize: 14,
+            ),
             decoration: InputDecoration(
               hintText: hint,
-              hintStyle: TextStyle(color: Colors.white.withOpacity(0.2)),
+              hintStyle: TextStyle(
+                color: isLight
+                    ? t.secondaryText
+                    : Colors.white.withOpacity(0.2),
+              ),
               border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
             ),
           ),
         ),
@@ -377,12 +447,14 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   }
 
   Widget _label(String text) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Text(
       text,
       style: TextStyle(
         fontSize: 10,
         fontWeight: FontWeight.w600,
-        color: Colors.white.withOpacity(0.4),
+        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.4),
         letterSpacing: 1.1,
       ),
     );
@@ -393,6 +465,8 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     required DateTime date,
     required ValueChanged<DateTime> onPicked,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -420,13 +494,18 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFF1F1F1F),
+              color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.07)),
+              border: Border.all(
+                color: isLight ? t.border : Colors.white.withOpacity(0.07),
+              ),
             ),
             child: Text(
               '${date.toLocal()}'.replaceFirst('.000', ''),
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: TextStyle(
+                color: isLight ? t.primaryText : Colors.white,
+                fontSize: 14,
+              ),
             ),
           ),
         ),
@@ -435,12 +514,22 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   }
 
   Widget _addButton(String label, VoidCallback onTap) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return TextButton.icon(
       onPressed: onTap,
-      icon: const Icon(Icons.add_circle_outline,
-          color: Color(0xFFD4A017), size: 18),
-      label: Text(label,
-          style: const TextStyle(color: Color(0xFFD4A017), fontSize: 13)),
+      icon: Icon(
+        Icons.add_circle_outline,
+        color: isLight ? t.accent : const Color(0xFFD4A017),
+        size: 18,
+      ),
+      label: Text(
+        label,
+        style: TextStyle(
+          color: isLight ? t.accent : const Color(0xFFD4A017),
+          fontSize: 13,
+        ),
+      ),
     );
   }
 

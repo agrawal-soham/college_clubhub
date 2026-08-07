@@ -7,6 +7,7 @@ import '../models/requests/create_announcement_request.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import '../utils/app_formatters.dart';
+import '../utils/theme.dart';
 
 enum _FeedShowMode { forever, until }
 
@@ -192,15 +193,19 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
+        final t = context.appTokens;
+        final isLight = context.isLightMode;
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1A1A),
-          title: const Text(
+          backgroundColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+          title: Text(
             'Delete Announcement',
-            style: TextStyle(color: Colors.white),
+            style: TextStyle(color: isLight ? t.primaryText : Colors.white),
           ),
           content: Text(
             'Are you sure? This cannot be undone.',
-            style: TextStyle(color: Colors.white.withOpacity(0.75)),
+            style: TextStyle(
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.75),
+            ),
           ),
           actions: [
             TextButton(
@@ -258,14 +263,18 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
       firstDate: today,
       lastDate: DateTime(today.year + 5, 12, 31),
       builder: (context, child) {
+        final t = context.appTokens;
+        final isLight = context.isLightMode;
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: Color(0xFFD4A017),
-              surface: Color(0xFF1F1F1F),
-            ),
-            dialogTheme: const DialogThemeData(
-              backgroundColor: Color(0xFF1A1A1A),
+            colorScheme: isLight
+                ? ColorScheme.light(primary: t.accent, surface: t.surface)
+                : const ColorScheme.dark(
+                    primary: Color(0xFFD4A017),
+                    surface: Color(0xFF1F1F1F),
+                  ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: isLight ? t.surface : const Color(0xFF1A1A1A),
             ),
           ),
           child: child!,
@@ -284,12 +293,16 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   Widget build(BuildContext context) {
     final memberships = context.watch<UserMembershipProvider>();
     final isAllowed = memberships.isMember(widget.clubId);
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
 
     if (memberships.isLoading && !memberships.hasLoaded) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0D0D0D),
+      return Scaffold(
+        backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          child: CircularProgressIndicator(
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
         ),
       );
     }
@@ -313,19 +326,21 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
         });
       }
 
-      return const Scaffold(
-        backgroundColor: Color(0xFF0D0D0D),
+      return Scaffold(
+        backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          child: CircularProgressIndicator(
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+          ),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: Text(
           widget.isEditMode ? 'Edit Announcement' : 'Add Announcement',
         ),
@@ -347,8 +362,8 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
               children: [
                 Text(
                   widget.clubName,
-                  style: const TextStyle(
-                    color: Color(0xFFD4A017),
+                  style: TextStyle(
+                    color: isLight ? t.accent : const Color(0xFFD4A017),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -415,24 +430,37 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1F1F1F),
+                    color: isLight ? t.surface : const Color(0xFF1F1F1F),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                    border: Border.all(
+                      color: isLight
+                          ? t.border
+                          : Colors.white.withOpacity(0.07),
+                    ),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButtonFormField<AnnouncementVisibility>(
                       initialValue: _visibility,
-                      dropdownColor: const Color(0xFF1F1F1F),
+                      dropdownColor: isLight
+                          ? t.surface
+                          : const Color(0xFF1F1F1F),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
                       ),
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      iconEnabledColor: const Color(0xFFD4A017),
+                      style: TextStyle(
+                        color: isLight ? t.primaryText : Colors.white,
+                        fontSize: 14,
+                      ),
+                      iconEnabledColor: isLight
+                          ? t.accent
+                          : const Color(0xFFD4A017),
                       isExpanded: true,
                       hint: Text(
                         'Who can see this notice',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.4),
+                          color: isLight
+                              ? t.secondaryText
+                              : Colors.white.withOpacity(0.4),
                           fontSize: 14,
                         ),
                       ),
@@ -468,19 +496,30 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1F1F1F),
+                    color: isLight ? t.surface : const Color(0xFF1F1F1F),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withOpacity(0.07)),
+                    border: Border.all(
+                      color: isLight
+                          ? t.border
+                          : Colors.white.withOpacity(0.07),
+                    ),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButtonFormField<_FeedShowMode>(
                       initialValue: _feedShowMode,
-                      dropdownColor: const Color(0xFF1F1F1F),
+                      dropdownColor: isLight
+                          ? t.surface
+                          : const Color(0xFF1F1F1F),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
                       ),
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      iconEnabledColor: const Color(0xFFD4A017),
+                      style: TextStyle(
+                        color: isLight ? t.primaryText : Colors.white,
+                        fontSize: 14,
+                      ),
+                      iconEnabledColor: isLight
+                          ? t.accent
+                          : const Color(0xFFD4A017),
                       isExpanded: true,
                       items: const [
                         DropdownMenuItem<_FeedShowMode>(
@@ -529,10 +568,12 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                           vertical: 16,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1F1F1F),
+                          color: isLight ? t.surface : const Color(0xFF1F1F1F),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.07),
+                            color: isLight
+                                ? t.border
+                                : Colors.white.withOpacity(0.07),
                           ),
                         ),
                         child: Row(
@@ -540,7 +581,9 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                             Icon(
                               Icons.calendar_today_outlined,
                               size: 18,
-                              color: Colors.white.withOpacity(0.55),
+                              color: isLight
+                                  ? t.secondaryText
+                                  : Colors.white.withOpacity(0.55),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -550,15 +593,21 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                                     : 'Last visible day: ${formatLongDate(_feedLastVisibleDay!)}',
                                 style: TextStyle(
                                   color: _feedLastVisibleDay == null
-                                      ? Colors.white.withOpacity(0.25)
-                                      : Colors.white,
+                                      ? (isLight
+                                            ? t.secondaryText.withOpacity(0.6)
+                                            : Colors.white.withOpacity(0.25))
+                                      : (isLight
+                                            ? t.primaryText
+                                            : Colors.white),
                                   fontSize: 14,
                                 ),
                               ),
                             ),
                             Icon(
                               Icons.chevron_right,
-                              color: Colors.white.withOpacity(0.35),
+                              color: isLight
+                                  ? t.secondaryText.withOpacity(0.6)
+                                  : Colors.white.withOpacity(0.35),
                             ),
                           ],
                         ),
@@ -612,7 +661,7 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: isSelected
-                                ? Colors.white
+                                ? (isLight ? t.primaryText : Colors.white)
                                 : Colors.transparent,
                             width: 2,
                           ),
@@ -634,8 +683,10 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
                   child: ElevatedButton(
                     onPressed: _isSaving ? null : _save,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFD4A017),
-                      foregroundColor: Colors.black,
+                      backgroundColor: isLight
+                          ? t.accent
+                          : const Color(0xFFD4A017),
+                      foregroundColor: isLight ? Colors.white : Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
                     child: _isSaving
@@ -663,12 +714,14 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
   }
 
   Widget _buildLabel(String text) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Text(
       text,
       style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        color: Colors.white.withOpacity(0.45),
+        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.45),
         letterSpacing: 1.2,
       ),
     );
@@ -681,21 +734,29 @@ class _AnnouncementFormScreenState extends State<AnnouncementFormScreen> {
     int maxLines = 1,
     TextInputType? keyboardType,
   }) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1F1F1F),
+        color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.07)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.07),
+        ),
       ),
       child: TextFormField(
         controller: controller,
         validator: validator,
         maxLines: maxLines,
         keyboardType: keyboardType,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: isLight ? t.primaryText : Colors.white),
         decoration: InputDecoration(
           hintText: hintText,
-          hintStyle: TextStyle(color: Colors.white.withOpacity(0.25)),
+          hintStyle: TextStyle(
+            color: isLight
+                ? t.secondaryText.withOpacity(0.6)
+                : Colors.white.withOpacity(0.25),
+          ),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,

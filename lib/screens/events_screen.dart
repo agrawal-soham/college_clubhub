@@ -23,21 +23,24 @@ class EventsScreen extends StatefulWidget {
 
 class _EventsScreenState extends State<EventsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  
+
   bool _isCalendarView = false;
   String _selectedCategory = 'All';
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay = DateTime.now();
-  
-  late Future<List<Event>> _eventsFuture;
+  bool _liveExpanded = true;
+  bool _upcomingExpanded = true;
+  bool _pastExpanded = true;
+
+  late Stream<List<Event>> _eventsStream;
   late Future<List<Club>> _userClubsFuture;
-  
+
   final List<String> _categories = [
     'All',
     'Technical',
     'Cultural',
     'Student Welfare',
-    'Others'
+    'Others',
   ];
 
   @override
@@ -47,7 +50,7 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 
   void _loadData() {
-    _eventsFuture = _firestoreService.getAllEvents();
+    _eventsStream = _firestoreService.streamAllEvents();
     final memberships = context.read<UserMembershipProvider>();
     _userClubsFuture = _firestoreService.getUserClubs(memberships.userId);
   }
@@ -68,7 +71,7 @@ class _EventsScreenState extends State<EventsScreen> {
               c.role.toLowerCase() == 'member',
         )
         .toList();
-    
+
     if (execClubs.isEmpty) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,7 +82,7 @@ class _EventsScreenState extends State<EventsScreen> {
       );
       return;
     }
-    
+
     if (!context.mounted) return;
 
     final t = context.appTokens;
@@ -118,14 +121,18 @@ class _EventsScreenState extends State<EventsScreen> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: execClubs.length,
-                  separatorBuilder: (context, index) =>
-                      Divider(height: 1, color: isLight ? t.border : Colors.white.withOpacity(0.08)),
+                  separatorBuilder: (context, index) => Divider(
+                    height: 1,
+                    color: isLight ? t.border : Colors.white.withOpacity(0.08),
+                  ),
                   itemBuilder: (context, index) {
                     final club = execClubs[index];
                     return ListTile(
                       title: Text(
                         club.name,
-                        style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+                        style: TextStyle(
+                          color: isLight ? t.primaryText : Colors.white,
+                        ),
                       ),
                       onTap: () => Navigator.pop(context, club),
                     );
@@ -159,7 +166,9 @@ class _EventsScreenState extends State<EventsScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result == 'created' ? 'Event created.' : 'Event changed.'),
+            content: Text(
+              result == 'created' ? 'Event created.' : 'Event changed.',
+            ),
             backgroundColor: const Color(0xFF1F1F1F),
           ),
         );
@@ -171,17 +180,20 @@ class _EventsScreenState extends State<EventsScreen> {
   Widget build(BuildContext context) {
     final t = context.appTokens;
     final isLight = context.isLightMode;
-    return FutureBuilder<List<Event>>(
-      future: _eventsFuture,
+    return StreamBuilder<List<Event>>(
+      stream: _eventsStream,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return Center(
-            child: CircularProgressIndicator(color: isLight ? t.accent : const Color(0xFFD4A017)),
+            child: CircularProgressIndicator(
+              color: isLight ? t.accent : const Color(0xFFD4A017),
+            ),
           );
         }
 
         var events = snapshot.data ?? <Event>[];
-        
+
         if (_selectedCategory != 'All') {
           events = events.where((e) => e.tag == _selectedCategory).toList();
         }
@@ -231,7 +243,10 @@ class _EventsScreenState extends State<EventsScreen> {
           if (hasExecRoles)
             IconButton(
               onPressed: () => _openEventForm(context),
-              icon: Icon(Icons.add_circle_outline, color: isLight ? t.accent : const Color(0xFFD4A017)),
+              icon: Icon(
+                Icons.add_circle_outline,
+                color: isLight ? t.accent : const Color(0xFFD4A017),
+              ),
               tooltip: 'Add Event',
             ),
         ],
@@ -358,10 +373,15 @@ class _EventsScreenState extends State<EventsScreen> {
       }
       eventsByDay[date]!.add(event);
     }
-    
-    final selectedDayEvents = _selectedDay == null 
-        ? <Event>[] 
-        : (eventsByDay[DateTime(_selectedDay!.year, _selectedDay!.month, _selectedDay!.day)] ?? <Event>[]);
+
+    final selectedDayEvents = _selectedDay == null
+        ? <Event>[]
+        : (eventsByDay[DateTime(
+                _selectedDay!.year,
+                _selectedDay!.month,
+                _selectedDay!.day,
+              )] ??
+              <Event>[]);
 
     return Column(
       children: [
@@ -390,25 +410,48 @@ class _EventsScreenState extends State<EventsScreen> {
               color: isLight ? t.accent : const Color(0xFFD4A017),
               shape: BoxShape.circle,
             ),
-            selectedTextStyle: TextStyle(color: isLight ? Colors.white : Colors.black),
+            selectedTextStyle: TextStyle(
+              color: isLight ? Colors.white : Colors.black,
+            ),
             todayDecoration: BoxDecoration(
-              color: (isLight ? t.accent : const Color(0xFFD4A017)).withOpacity(0.3),
+              color: (isLight ? t.accent : const Color(0xFFD4A017)).withOpacity(
+                0.3,
+              ),
               shape: BoxShape.circle,
             ),
-            defaultTextStyle: TextStyle(color: isLight ? t.primaryText : Colors.white),
-            weekendTextStyle: TextStyle(color: isLight ? t.primaryText : Colors.white),
-            outsideTextStyle: TextStyle(color: (isLight ? t.primaryText : Colors.white).withOpacity(0.3)),
+            defaultTextStyle: TextStyle(
+              color: isLight ? t.primaryText : Colors.white,
+            ),
+            weekendTextStyle: TextStyle(
+              color: isLight ? t.primaryText : Colors.white,
+            ),
+            outsideTextStyle: TextStyle(
+              color: (isLight ? t.primaryText : Colors.white).withOpacity(0.3),
+            ),
           ),
           headerStyle: HeaderStyle(
             formatButtonVisible: false,
             titleCentered: true,
-            titleTextStyle: TextStyle(color: isLight ? t.primaryText : Colors.white, fontSize: 16),
-            leftChevronIcon: Icon(Icons.chevron_left, color: isLight ? t.primaryText : Colors.white),
-            rightChevronIcon: Icon(Icons.chevron_right, color: isLight ? t.primaryText : Colors.white),
+            titleTextStyle: TextStyle(
+              color: isLight ? t.primaryText : Colors.white,
+              fontSize: 16,
+            ),
+            leftChevronIcon: Icon(
+              Icons.chevron_left,
+              color: isLight ? t.primaryText : Colors.white,
+            ),
+            rightChevronIcon: Icon(
+              Icons.chevron_right,
+              color: isLight ? t.primaryText : Colors.white,
+            ),
           ),
           daysOfWeekStyle: DaysOfWeekStyle(
-            weekdayStyle: TextStyle(color: isLight ? t.secondaryText : Colors.white),
-            weekendStyle: TextStyle(color: isLight ? t.secondaryText : Colors.white),
+            weekdayStyle: TextStyle(
+              color: isLight ? t.secondaryText : Colors.white,
+            ),
+            weekendStyle: TextStyle(
+              color: isLight ? t.secondaryText : Colors.white,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -416,10 +459,14 @@ class _EventsScreenState extends State<EventsScreen> {
           child: selectedDayEvents.isEmpty
               ? _buildEmptyState('No events on this day.')
               : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
                   itemCount: selectedDayEvents.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) => _buildEventCard(selectedDayEvents[index]),
+                  itemBuilder: (context, index) =>
+                      _buildEventCard(selectedDayEvents[index]),
                 ),
         ),
       ],
@@ -427,23 +474,222 @@ class _EventsScreenState extends State<EventsScreen> {
   }
 
   Widget _buildListView(List<Event> events) {
-    if (events.isEmpty) {
-      return _buildEmptyState('No events found for this filter.');
-    }
+    final liveEvents = events
+        .where(
+          (e) => e.type == EventType.interview && e.status == EventStatus.live,
+        )
+        .toList();
+    final upcomingEvents = events
+        .where(
+          (e) =>
+              (!e.isPast || liveEvents.contains(e)) && !liveEvents.contains(e),
+        )
+        .toList();
+    final pastEvents = events.where((e) => e.isPast).toList();
 
-    final sortedEvents = List<Event>.from(events)..sort((a, b) {
-      final aIsLive = a.status == EventStatus.live;
-      final bIsLive = b.status == EventStatus.live;
-      if (aIsLive && !bIsLive) return -1;
-      if (!aIsLive && bIsLive) return 1;
-      return a.date.compareTo(b.date);
+    upcomingEvents.sort((a, b) => a.date.compareTo(b.date));
+
+    // Sort past events: descending by date
+    pastEvents.sort((a, b) {
+      return b.date.compareTo(a.date);
     });
 
-    return ListView.separated(
+    final listItems = <Widget>[];
+
+    if (liveEvents.isNotEmpty) {
+      listItems.add(
+        _buildSectionHeader(
+          'Live Interviews',
+          liveEvents.length,
+          _liveExpanded,
+          () => setState(() => _liveExpanded = !_liveExpanded),
+        ),
+      );
+
+      if (_liveExpanded) {
+        for (final event in liveEvents) {
+          listItems.add(_buildEventCard(event));
+          listItems.add(const SizedBox(height: 12));
+        }
+        if (listItems.isNotEmpty) {
+          listItems.removeLast();
+        }
+      }
+
+      listItems.add(const SizedBox(height: 20));
+    }
+
+    // Upcoming Section Header
+    listItems.add(
+      _buildSectionHeader(
+        'Upcoming Events',
+        upcomingEvents.length,
+        _upcomingExpanded,
+        () => setState(() => _upcomingExpanded = !_upcomingExpanded),
+      ),
+    );
+
+    // Upcoming Events Cards
+    if (_upcomingExpanded) {
+      if (upcomingEvents.isEmpty) {
+        listItems.add(_buildSectionEmptyState('No upcoming events.'));
+      } else {
+        for (var event in upcomingEvents) {
+          listItems.add(_buildEventCard(event));
+          listItems.add(const SizedBox(height: 12));
+        }
+        if (listItems.isNotEmpty) listItems.removeLast();
+      }
+    }
+
+    listItems.add(const SizedBox(height: 20));
+
+    // Past Section Header
+    listItems.add(
+      _buildSectionHeader(
+        'Past Events',
+        pastEvents.length,
+        _pastExpanded,
+        () => setState(() => _pastExpanded = !_pastExpanded),
+      ),
+    );
+
+    // Past Events Cards
+    if (_pastExpanded) {
+      if (pastEvents.isEmpty) {
+        listItems.add(_buildSectionEmptyState('No past events.'));
+      } else {
+        for (var event in pastEvents) {
+          listItems.add(_buildEventCard(event));
+          listItems.add(const SizedBox(height: 12));
+        }
+        if (listItems.isNotEmpty) listItems.removeLast();
+      }
+    }
+
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      itemCount: sortedEvents.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (context, index) => _buildEventCard(sortedEvents[index]),
+      itemCount: listItems.length,
+      itemBuilder: (context, index) => listItems[index],
+    );
+  }
+
+  Widget _buildSectionHeader(
+    String title,
+    int count,
+    bool isExpanded,
+    VoidCallback onTap,
+  ) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                if (title == 'Live Interviews') ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF5350).withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0xFFEF5350)),
+                    ),
+                    child: Text(
+                      'LIVE',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: isLight
+                            ? const Color(0xFFB71C1C)
+                            : const Color(0xFFFF8A80),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: isLight ? t.primaryText : Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isLight ? t.subtle : const Color(0xFF1F1F1F),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isLight
+                          ? t.border
+                          : Colors.white.withOpacity(0.08),
+                    ),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isLight
+                          ? t.secondaryText
+                          : Colors.white.withOpacity(0.6),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            AnimatedRotation(
+              turns: isExpanded ? 0.0 : -0.25,
+              duration: const Duration(milliseconds: 200),
+              child: Icon(
+                Icons.keyboard_arrow_down,
+                color: isLight
+                    ? t.secondaryText
+                    : Colors.white.withOpacity(0.6),
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionEmptyState(String message) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      decoration: BoxDecoration(
+        color: isLight ? t.surface : const Color(0xFF171717),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.06),
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        message,
+        style: TextStyle(
+          fontSize: 13,
+          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+        ),
+      ),
     );
   }
 
@@ -461,17 +707,21 @@ class _EventsScreenState extends State<EventsScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
-              value: context.read<UserMembershipProvider>(),
-              child: targetScreen,
-            ),
+            builder: (_) =>
+                ChangeNotifierProvider<UserMembershipProvider>.value(
+                  value: context.read<UserMembershipProvider>(),
+                  child: targetScreen,
+                ),
           ),
         );
       },
       child: GlassCard(
         padding: const EdgeInsets.all(16),
         border: isLive
-            ? Border.all(color: const Color(0xFFEF5350).withOpacity(0.7), width: 1.5)
+            ? Border.all(
+                color: const Color(0xFFEF5350).withOpacity(0.7),
+                width: 1.5,
+              )
             : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -487,16 +737,22 @@ class _EventsScreenState extends State<EventsScreen> {
                       decoration: BoxDecoration(
                         color: isLive
                             ? const Color(0xFFEF5350).withOpacity(0.15)
-                            : (isLight ? const Color(0xFFFDF3D7) : event.accentColor.withOpacity(0.2)),
+                            : (isLight
+                                  ? const Color(0xFFFDF3D7)
+                                  : event.accentColor.withOpacity(0.2)),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isLive
                               ? const Color(0xFFEF5350)
-                              : (isLight ? t.border : event.accentColor.withOpacity(0.5)),
+                              : (isLight
+                                    ? t.border
+                                    : event.accentColor.withOpacity(0.5)),
                         ),
                       ),
                       child: Icon(
-                        event.type == EventType.interview ? Icons.groups_outlined : Icons.event_outlined,
+                        event.type == EventType.interview
+                            ? Icons.groups_outlined
+                            : Icons.event_outlined,
                         color: isLive
                             ? const Color(0xFFEF5350)
                             : (isLight ? t.accent : const Color(0xFFD4A017)),
@@ -507,15 +763,23 @@ class _EventsScreenState extends State<EventsScreen> {
                       Positioned(
                         top: -3,
                         right: -3,
-                        child: Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEF5350),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF0D0D0D), width: 2),
-                          ),
-                        ).animate(onPlay: (c) => c.repeat()).fadeIn(duration: 500.ms).then().fadeOut(duration: 500.ms),
+                        child:
+                            Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEF5350),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: const Color(0xFF0D0D0D),
+                                      width: 2,
+                                    ),
+                                  ),
+                                )
+                                .animate(onPlay: (c) => c.repeat())
+                                .fadeIn(duration: 500.ms)
+                                .then()
+                                .fadeOut(duration: 500.ms),
                       ),
                   ],
                 ),
@@ -539,9 +803,14 @@ class _EventsScreenState extends State<EventsScreen> {
                           if (isLive) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFEF5350).withOpacity(0.18),
+                                color: const Color(
+                                  0xFFEF5350,
+                                ).withOpacity(0.18),
                                 border: Border.all(
                                   color: const Color(0xFFEF5350),
                                   width: 1,
@@ -552,13 +821,17 @@ class _EventsScreenState extends State<EventsScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFEF5350),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ).animate(onPlay: (c) => c.repeat()).fadeIn(duration: 600.ms).then().fadeOut(duration: 600.ms),
+                                        width: 7,
+                                        height: 7,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFEF5350),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      )
+                                      .animate(onPlay: (c) => c.repeat())
+                                      .fadeIn(duration: 600.ms)
+                                      .then()
+                                      .fadeOut(duration: 600.ms),
                                   const SizedBox(width: 4),
                                   const Text(
                                     'LIVE',
@@ -582,16 +855,25 @@ class _EventsScreenState extends State<EventsScreen> {
                             event.clubName,
                             style: TextStyle(
                               fontSize: 12,
-                              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.7),
+                              color: isLight
+                                  ? t.secondaryText
+                                  : Colors.white.withOpacity(0.7),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              color: isLight ? const Color(0xFFFDF3D7) : const Color(0xFFD4A017).withOpacity(0.2),
+                              color: isLight
+                                  ? const Color(0xFFFDF3D7)
+                                  : const Color(0xFFD4A017).withOpacity(0.2),
                               border: Border.all(
-                                color: isLight ? t.accent : const Color(0xFFD4A017),
+                                color: isLight
+                                    ? t.accent
+                                    : const Color(0xFFD4A017),
                               ),
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -599,14 +881,19 @@ class _EventsScreenState extends State<EventsScreen> {
                               event.tag,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: isLight ? const Color(0xFF8A6910) : const Color(0xFFD4A017),
+                                color: isLight
+                                    ? const Color(0xFF8A6910)
+                                    : const Color(0xFFD4A017),
                               ),
                             ),
                           ),
                           if (event.type == EventType.interview) ...[
                             const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF1A2A6B).withOpacity(0.3),
                                 border: Border.all(
@@ -636,28 +923,36 @@ class _EventsScreenState extends State<EventsScreen> {
                 Icon(
                   Icons.calendar_today,
                   size: 14,
-                  color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.5),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   formatShortDate(event.date),
                   style: TextStyle(
                     fontSize: 12,
-                    color: isLight ? t.secondaryText : Colors.white.withOpacity(0.7),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.7),
                   ),
                 ),
                 const SizedBox(width: 16),
                 Icon(
                   Icons.access_time,
                   size: 14,
-                  color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.5),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   formatTime(event.date),
                   style: TextStyle(
                     fontSize: 12,
-                    color: isLight ? t.secondaryText : Colors.white.withOpacity(0.7),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.7),
                   ),
                 ),
               ],
@@ -668,14 +963,18 @@ class _EventsScreenState extends State<EventsScreen> {
                 Icon(
                   Icons.location_on_outlined,
                   size: 14,
-                  color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.5),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   event.venue,
                   style: TextStyle(
                     fontSize: 12,
-                    color: isLight ? t.secondaryText : Colors.white.withOpacity(0.7),
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.7),
                   ),
                 ),
               ],

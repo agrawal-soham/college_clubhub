@@ -151,7 +151,9 @@ class _ClubScreenState extends State<ClubScreen> {
                           '${clubs.length} Clubs',
                           style: TextStyle(
                             fontSize: 11,
-                            color: isLight ? const Color(0xFF8A6910) : const Color(0xFFD4A017),
+                            color: isLight
+                                ? const Color(0xFF8A6910)
+                                : const Color(0xFFD4A017),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -161,15 +163,21 @@ class _ClubScreenState extends State<ClubScreen> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: _searchController,
-                    style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+                    style: TextStyle(
+                      color: isLight ? t.primaryText : Colors.white,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Search clubs...',
                       hintStyle: TextStyle(
-                        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                        color: isLight
+                            ? t.secondaryText
+                            : Colors.white.withOpacity(0.5),
                       ),
                       prefixIcon: Icon(
                         Icons.search,
-                        color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+                        color: isLight
+                            ? t.secondaryText
+                            : Colors.white.withOpacity(0.5),
                       ),
                       filled: true,
                       fillColor: isLight
@@ -178,13 +186,17 @@ class _ClubScreenState extends State<ClubScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
-                          color: isLight ? t.border : Colors.white.withOpacity(0.1),
+                          color: isLight
+                              ? t.border
+                              : Colors.white.withOpacity(0.1),
                         ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
-                          color: isLight ? t.border : Colors.white.withOpacity(0.1),
+                          color: isLight
+                              ? t.border
+                              : Colors.white.withOpacity(0.1),
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
@@ -214,7 +226,8 @@ class _ClubScreenState extends State<ClubScreen> {
   Map<String, List<Club>> _groupByCategory(List<Club> clubs) {
     final grouped = <String, List<Club>>{};
     for (final club in clubs) {
-      if (_searchQuery.isNotEmpty && !club.name.toLowerCase().contains(_searchQuery)) {
+      if (_searchQuery.isNotEmpty &&
+          !club.name.toLowerCase().contains(_searchQuery)) {
         continue;
       }
       grouped.putIfAbsent(club.category, () => <Club>[]).add(club);
@@ -258,7 +271,9 @@ class _ClubScreenState extends State<ClubScreen> {
               '(${clubs.length})',
               style: TextStyle(
                 fontSize: 12,
-                color: isLight ? t.secondaryText : Colors.white.withOpacity(0.35),
+                color: isLight
+                    ? t.secondaryText
+                    : Colors.white.withOpacity(0.35),
               ),
             ),
           ],
@@ -307,7 +322,7 @@ class _ClubScreenState extends State<ClubScreen> {
               content: Text(
                 result == 'deleted' ? 'Club deleted.' : 'Club updated.',
               ),
-              backgroundColor: const Color(0xFF1F1F1F),
+              backgroundColor: isLight ? t.surface : const Color(0xFF1F1F1F),
             ),
           );
         }
@@ -315,7 +330,7 @@ class _ClubScreenState extends State<ClubScreen> {
       child: GlassCard(
         padding: const EdgeInsets.all(14),
         borderRadius: 18,
-        clubName: club.name,           // ← ADD
+        clubName: club.name, // ← ADD
         memberCount: club.memberCount,
         imageAssetPath: club.imageAssetPath,
         child: const SizedBox.shrink(),
@@ -332,7 +347,9 @@ class _ClubScreenState extends State<ClubScreen> {
       decoration: BoxDecoration(
         color: isLight ? t.surface : const Color(0xFF1F1F1F),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isLight ? t.border : Colors.white.withOpacity(0.07)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.07),
+        ),
       ),
       child: Column(
         children: [
@@ -377,10 +394,12 @@ class _ClubScreenState extends State<ClubScreen> {
               size: 46,
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Could not load clubs.',
               style: TextStyle(
-                color: Colors.white,
+                color: context.isLightMode
+                    ? context.appTokens.primaryText
+                    : Colors.white,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
@@ -390,7 +409,9 @@ class _ClubScreenState extends State<ClubScreen> {
               'Please verify the clubs collection and try again.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withOpacity(0.55),
+                color: context.isLightMode
+                    ? context.appTokens.secondaryText
+                    : Colors.white.withOpacity(0.55),
                 fontSize: 13,
               ),
             ),
@@ -398,7 +419,9 @@ class _ClubScreenState extends State<ClubScreen> {
             ElevatedButton(
               onPressed: _refreshClubs,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD4A017),
+                backgroundColor: context.isLightMode
+                    ? context.appTokens.accent
+                    : const Color(0xFFD4A017),
                 foregroundColor: Colors.black,
               ),
               child: const Text('Retry'),

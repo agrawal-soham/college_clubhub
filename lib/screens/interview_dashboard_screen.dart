@@ -5,6 +5,7 @@ import '../models/event_model.dart';
 import '../models/interview_model.dart';
 import '../models/registration_model.dart';
 import '../services/firestore_service.dart';
+import '../utils/theme.dart';
 import 'csv_import_mapper_screen.dart';
 import 'interview_setup_screen.dart';
 
@@ -46,11 +47,13 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: const Text('Interview Dashboard'),
         elevation: 0,
         actions: [
@@ -59,7 +62,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
             builder: (context, snapshot) {
               final currentInterview = snapshot.data ?? widget.interview;
               return PopupMenuButton<String>(
-                color: const Color(0xFF1A1A1A),
+                color: isLight ? t.surface : const Color(0xFF1A1A1A),
                 icon: const Icon(Icons.more_vert),
                 onSelected: (value) {
                   if (value == 'edit_config') {
@@ -78,13 +81,23 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                   }
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit_config',
-                    child: Text('Edit Configuration', style: TextStyle(color: Colors.white)),
+                    child: Text(
+                      'Edit Configuration',
+                      style: TextStyle(
+                        color: isLight ? t.primaryText : Colors.white,
+                      ),
+                    ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'live_update',
-                    child: Text('Set Live Update', style: TextStyle(color: Colors.white)),
+                    child: Text(
+                      'Set Live Update',
+                      style: TextStyle(
+                        color: isLight ? t.primaryText : Colors.white,
+                      ),
+                    ),
                   ),
                 ],
               );
@@ -96,8 +109,10 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                 controller: _tabController,
                 isScrollable: widget.interview.panels.length > 3,
                 indicatorColor: const Color(0xFFD4A017),
-                labelColor: const Color(0xFFD4A017),
-                unselectedLabelColor: Colors.white54,
+                labelColor: isLight ? t.accent : const Color(0xFFD4A017),
+                unselectedLabelColor: isLight
+                    ? t.secondaryText
+                    : Colors.white54,
                 tabs: widget.interview.panels
                     .map((p) => Tab(text: p.name))
                     .toList(),
@@ -118,8 +133,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                     : TabBarView(
                         controller: _tabController,
                         children: widget.interview.panels
-                            .map((panel) =>
-                                _buildPanelQueue(interview, panel))
+                            .map((panel) => _buildPanelQueue(interview, panel))
                             .toList(),
                       ),
               ),
@@ -131,19 +145,29 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
   }
 
   Widget _buildEmptyPanels() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Center(
-      child: Text('No panels configured.',
-          style: TextStyle(color: Colors.white.withOpacity(0.5))),
+      child: Text(
+        'No panels configured.',
+        style: TextStyle(
+          color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+        ),
+      ),
     );
   }
 
   Widget _buildStatusControls(Interview interview) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF111111),
+        color: isLight ? t.surface : const Color(0xFF111111),
         border: Border(
-          bottom: BorderSide(color: Colors.white.withOpacity(0.06)),
+          bottom: BorderSide(
+            color: isLight ? t.border : Colors.white.withOpacity(0.06),
+          ),
         ),
       ),
       child: Column(
@@ -151,9 +175,15 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
           // Current status
           Row(
             children: [
-              Text('Status: ',
-                  style: TextStyle(
-                      color: Colors.white.withOpacity(0.5), fontSize: 13)),
+              Text(
+                'Status: ',
+                style: TextStyle(
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.5),
+                  fontSize: 13,
+                ),
+              ),
               _statusChip(interview.status),
               const Spacer(),
               if (_isProcessing)
@@ -161,7 +191,9 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Color(0xFFD4A017)),
+                    strokeWidth: 2,
+                    color: Color(0xFFD4A017),
+                  ),
                 ),
             ],
           ),
@@ -180,9 +212,8 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => CsvImportMapperScreen(
-                          interviewId: interview.id,
-                        ),
+                        builder: (_) =>
+                            CsvImportMapperScreen(interviewId: interview.id),
                       ),
                     ),
                   ),
@@ -208,7 +239,8 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                     () => _generateSchedule(interview),
                   ),
                 ],
-                if (interview.status == 'scheduled' || interview.status == 'paused') ...[
+                if (interview.status == 'scheduled' ||
+                    interview.status == 'paused') ...[
                   _actionButton(
                     interview.status == 'paused' ? 'Resume' : 'Go Live',
                     Icons.play_arrow,
@@ -268,13 +300,20 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
       child: Text(
         status.toUpperCase(),
         style: TextStyle(
-            color: color, fontSize: 11, fontWeight: FontWeight.w600),
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
 
   Widget _actionButton(
-      String label, IconData icon, Color color, VoidCallback onTap) {
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return ElevatedButton.icon(
       onPressed: _isProcessing ? null : onTap,
       icon: Icon(icon, size: 16),
@@ -283,20 +322,25 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         backgroundColor: color,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
   }
 
   Widget _buildPanelQueue(Interview interview, Panel panel) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return StreamBuilder<List<Registration>>(
       stream: _firestoreService.streamPanelRegistrations(
-          interview.id, panel.id),
+        interview.id,
+        panel.id,
+      ),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          return Center(
+            child: CircularProgressIndicator(
+              color: isLight ? t.accent : const Color(0xFFD4A017),
+            ),
           );
         }
 
@@ -307,12 +351,22 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.people_outline,
-                    size: 48, color: Colors.white.withOpacity(0.2)),
+                Icon(
+                  Icons.people_outline,
+                  size: 48,
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.2),
+                ),
                 const SizedBox(height: 12),
-                Text('No candidates in ${panel.name}.',
-                    style:
-                        TextStyle(color: Colors.white.withOpacity(0.5))),
+                Text(
+                  'No candidates in ${panel.name}.',
+                  style: TextStyle(
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.5),
+                  ),
+                ),
               ],
             ),
           );
@@ -335,16 +389,35 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
-                color: const Color(0xFF2E7D32).withOpacity(0.2),
-                child: const Text('Panel Completed', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF66BB6A), fontWeight: FontWeight.bold)),
+                color: isLight
+                    ? const Color(0xFFE8F5E9)
+                    : const Color(0xFF2E7D32).withOpacity(0.2),
+                child: Text(
+                  'Panel Completed',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isLight
+                        ? const Color(0xFF2E7D32)
+                        : const Color(0xFF66BB6A),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            if (interview.panelStatuses[panel.id] != 'completed' && interview.status == 'live')
+            if (interview.panelStatuses[panel.id] != 'completed' &&
+                interview.status == 'live')
               Padding(
                 padding: const EdgeInsets.all(12.0),
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: _isProcessing ? null : () => _confirmCompletePanel(context, interview, panel, registrations),
+                    onPressed: _isProcessing
+                        ? null
+                        : () => _confirmCompletePanel(
+                            context,
+                            interview,
+                            panel,
+                            registrations,
+                          ),
                     icon: const Icon(Icons.done_all, size: 16),
                     label: const Text('MARK PANEL COMPLETED'),
                     style: ElevatedButton.styleFrom(
@@ -368,9 +441,12 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     Panel panel,
     bool isCurrent,
   ) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     final statusColor = _regStatusColor(reg.status);
     final isPanelCompleted = interview.panelStatuses[panel.id] == 'completed';
-    final canCall = interview.status == 'live' &&
+    final canCall =
+        interview.status == 'live' &&
         !isPanelCompleted &&
         !isCurrent &&
         interview.activeCandidates[panel.id] == null &&
@@ -384,148 +460,169 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isCurrent
-              ? const Color(0xFF8B1A1A).withOpacity(0.15)
-              : const Color(0xFF151515),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isCurrent
-              ? const Color(0xFFEF5350).withOpacity(0.4)
-              : Colors.white.withOpacity(0.04),
-          width: isCurrent ? 1.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // Slot number
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.06),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text('${reg.slotNumber ?? '-'}',
-                    style: const TextStyle(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      reg.candidateName ?? 'Candidate',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14),
-                    ),
-                    if (reg.candidateEmail != null &&
-                        reg.candidateEmail!.isNotEmpty)
-                      Text(reg.candidateEmail!,
-                          style: const TextStyle(
-                              color: Colors.grey, fontSize: 11)),
-                  ],
-                ),
-              ),
-              // Status
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  reg.status.name.toUpperCase(),
-                  style: TextStyle(
-                      color: statusColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
+              ? (isLight
+                    ? const Color(0xFFFFE0E0)
+                    : const Color(0xFF8B1A1A).withOpacity(0.15))
+              : (isLight ? t.surface : const Color(0xFF151515)),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isCurrent
+                ? (isLight
+                      ? const Color(0xFFEF5350).withOpacity(0.4)
+                      : const Color(0xFFEF5350).withOpacity(0.4))
+                : (isLight ? t.border : Colors.white.withOpacity(0.04)),
+            width: isCurrent ? 1.5 : 1,
           ),
-
-          // Action buttons for executive
-          if (isCurrent || canCall) ...[
-            const SizedBox(height: 10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
               children: [
-                if (canCall)
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isProcessing
-                          ? null
-                          : () => _callCandidate(interview, reg, panel),
-                      icon: const Icon(Icons.call, size: 16),
-                      label: const Text('CALL NEXT'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD4A017),
-                        foregroundColor: Colors.black,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
+                // Slot number
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isLight
+                        ? t.inputBackground
+                        : Colors.white.withOpacity(0.06),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${reg.slotNumber ?? '-'}',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
-                if (isCurrent) ...[
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isProcessing
-                          ? null
-                          : () => _markDone(interview.id, reg.id, panel.id),
-                      icon: const Icon(Icons.check, size: 16),
-                      label: const Text('DONE'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2E7D32),
-                        foregroundColor: Colors.white,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        reg.candidateName ?? 'Candidate',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 14,
+                        ),
                       ),
+                      if (reg.candidateEmail != null &&
+                          reg.candidateEmail!.isNotEmpty)
+                        Text(
+                          reg.candidateEmail!,
+                          style: TextStyle(
+                            color: isLight ? t.secondaryText : Colors.grey,
+                            fontSize: 11,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                // Status
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    reg.status.name.toUpperCase(),
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: _isProcessing
-                          ? null
-                          : () => _markAbsent(interview.id, reg.id, panel.id),
-                      icon: const Icon(Icons.person_off, size: 16),
-                      label: const Text('ABSENT'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF616161),
-                        foregroundColor: Colors.white,
-                        padding:
-                            const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ],
             ),
+
+            // Action buttons for executive
+            if (isCurrent || canCall) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (canCall)
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _isProcessing
+                            ? null
+                            : () => _callCandidate(interview, reg, panel),
+                        icon: const Icon(Icons.call, size: 16),
+                        label: const Text('CALL NEXT'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isLight
+                              ? t.accent
+                              : const Color(0xFFD4A017),
+                          foregroundColor: Colors.black,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (isCurrent) ...[
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _isProcessing
+                            ? null
+                            : () => _markDone(interview.id, reg.id, panel.id),
+                        icon: const Icon(Icons.check, size: 16),
+                        label: const Text('DONE'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2E7D32),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _isProcessing
+                            ? null
+                            : () => _markAbsent(interview.id, reg.id, panel.id),
+                        icon: const Icon(Icons.person_off, size: 16),
+                        label: const Text('ABSENT'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF616161),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
 
   void _showCandidateDetails(BuildContext context, Registration reg) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF111111),
+      backgroundColor: isLight ? t.surface : const Color(0xFF111111),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -541,12 +638,12 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
             child: ListView(
               controller: scrollController,
               children: [
-                const Text(
+                Text(
                   'Candidate Details',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: isLight ? t.primaryText : Colors.white,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -556,30 +653,50 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
                 const SizedBox(height: 12),
                 _detailRow('Roll Number', reg.rollNumber ?? 'N/A'),
                 const SizedBox(height: 24),
-                const Divider(color: Colors.white24),
+                Divider(color: isLight ? t.border : Colors.white24),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Responses',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white70,
+                    color: isLight ? t.primaryText : Colors.white70,
                   ),
                 ),
                 const SizedBox(height: 16),
                 if (reg.formData.isEmpty)
-                  const Text('No subjective responses found.', style: TextStyle(color: Colors.white54)),
-                ...reg.formData.entries.map((e) => Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.key, style: const TextStyle(color: Color(0xFFD4A017), fontSize: 13, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(e.value.toString(), style: const TextStyle(color: Colors.white, fontSize: 15)),
-                    ],
+                  Text(
+                    'No subjective responses found.',
+                    style: TextStyle(
+                      color: isLight ? t.secondaryText : Colors.white54,
+                    ),
                   ),
-                )),
+                ...reg.formData.entries.map(
+                  (e) => Padding(
+                    padding: const EdgeInsets.only(bottom: 16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          e.key,
+                          style: TextStyle(
+                            color: isLight ? t.accent : const Color(0xFFD4A017),
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          e.value.toString(),
+                          style: TextStyle(
+                            color: isLight ? t.primaryText : Colors.white,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           );
@@ -589,6 +706,8 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
   }
 
   Widget _detailRow(String label, String value) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -596,13 +715,20 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
           width: 100,
           child: Text(
             label,
-            style: const TextStyle(color: Colors.white54, fontSize: 14),
+            style: TextStyle(
+              color: isLight ? t.secondaryText : Colors.white54,
+              fontSize: 14,
+            ),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
+            style: TextStyle(
+              color: isLight ? t.primaryText : Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -622,8 +748,10 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
 
   // --- Actions ---
 
-  Future<void> _assignPanels(Interview interview,
-      {required bool randomize}) async {
+  Future<void> _assignPanels(
+    Interview interview, {
+    required bool randomize,
+  }) async {
     setState(() => _isProcessing = true);
     try {
       final panelIds = interview.panels.map((p) => p.id).toList();
@@ -635,9 +763,11 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(randomize
-              ? 'Candidates randomly assigned!'
-              : 'Candidates assigned to panels!'),
+          content: Text(
+            randomize
+                ? 'Candidates randomly assigned!'
+                : 'Candidates assigned to panels!',
+          ),
           backgroundColor: const Color(0xFF2E7D32),
         ),
       );
@@ -697,7 +827,10 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
   }
 
   Future<void> _callCandidate(
-      Interview interview, Registration reg, Panel panel) async {
+    Interview interview,
+    Registration reg,
+    Panel panel,
+  ) async {
     setState(() => _isProcessing = true);
     try {
       // Update Firestore (sets currentCandidateId, updates reg status)
@@ -714,12 +847,12 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         await FirebaseFunctions.instance
             .httpsCallable('callInterviewCandidate')
             .call({
-          'candidateUid': reg.candidateId,
-          'candidateEmail': reg.candidateEmail,
-          'interviewTitle': widget.event.title,
-          'clubName': widget.event.clubName,
-          'interviewId': interview.id,
-        });
+              'candidateUid': reg.candidateId,
+              'candidateEmail': reg.candidateEmail,
+              'interviewTitle': widget.event.title,
+              'clubName': widget.event.clubName,
+              'interviewId': interview.id,
+            });
       } catch (fcmError) {
         // Non-fatal: notification delivery failure shouldn't block the flow.
         debugPrint('FCM call failed: $fcmError');
@@ -728,8 +861,7 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text('${reg.candidateName ?? 'Candidate'} has been called!'),
+          content: Text('${reg.candidateName ?? 'Candidate'} has been called!'),
           backgroundColor: const Color(0xFF2E7D32),
         ),
       );
@@ -746,7 +878,11 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     }
   }
 
-  Future<void> _markDone(String interviewId, String registrationId, String panelId) async {
+  Future<void> _markDone(
+    String interviewId,
+    String registrationId,
+    String panelId,
+  ) async {
     setState(() => _isProcessing = true);
     try {
       await _firestoreService.markCandidateDone(
@@ -758,7 +894,11 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     if (mounted) setState(() => _isProcessing = false);
   }
 
-  Future<void> _markAbsent(String interviewId, String registrationId, String panelId) async {
+  Future<void> _markAbsent(
+    String interviewId,
+    String registrationId,
+    String panelId,
+  ) async {
     setState(() => _isProcessing = true);
     try {
       await _firestoreService.markCandidateAbsent(
@@ -780,30 +920,66 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     return true;
   }
 
-  void _confirmCompletePanel(BuildContext context, Interview interview, Panel panel, List<Registration> registrations) {
-    int uncalledCount = registrations.where((r) => r.status != RegistrationStatus.done && r.status != RegistrationStatus.absent).length;
-    
+  void _confirmCompletePanel(
+    BuildContext context,
+    Interview interview,
+    Panel panel,
+    List<Registration> registrations,
+  ) {
+    int uncalledCount = registrations
+        .where(
+          (r) =>
+              r.status != RegistrationStatus.done &&
+              r.status != RegistrationStatus.absent,
+        )
+        .length;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF111111),
-        title: const Text('Complete Panel', style: TextStyle(color: Colors.white)),
+        backgroundColor: context.isLightMode
+            ? context.appTokens.surface
+            : const Color(0xFF111111),
+        title: Text(
+          'Complete Panel',
+          style: TextStyle(
+            color: context.isLightMode
+                ? context.appTokens.primaryText
+                : Colors.white,
+          ),
+        ),
         content: Text(
           'Are you sure you want to end this panel? $uncalledCount students haven\'t been marked done or absent. Once completed, you cannot call any more students for this panel.',
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(
+            color: context.isLightMode
+                ? context.appTokens.secondaryText
+                : Colors.white70,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: context.isLightMode
+                    ? context.appTokens.secondaryText
+                    : Colors.white54,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
               _completePanel(interview, panel);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
-            child: const Text('Mark Complete', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2E7D32),
+            ),
+            child: const Text(
+              'Mark Complete',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -842,17 +1018,38 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF111111),
-        title: const Text('Set Live Update', style: TextStyle(color: Colors.white)),
+        backgroundColor: context.isLightMode
+            ? context.appTokens.surface
+            : const Color(0xFF111111),
+        title: Text(
+          'Set Live Update',
+          style: TextStyle(
+            color: context.isLightMode
+                ? context.appTokens.primaryText
+                : Colors.white,
+          ),
+        ),
         content: TextField(
           controller: controller,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(
+            color: context.isLightMode
+                ? context.appTokens.primaryText
+                : Colors.white,
+          ),
           maxLines: 3,
           decoration: InputDecoration(
             hintText: 'Enter message to broadcast to all candidates...',
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            hintStyle: TextStyle(
+              color: context.isLightMode
+                  ? context.appTokens.secondaryText
+                  : Colors.white.withOpacity(0.4),
+            ),
             enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+              borderSide: BorderSide(
+                color: context.isLightMode
+                    ? context.appTokens.border
+                    : Colors.white.withOpacity(0.1),
+              ),
             ),
             focusedBorder: const OutlineInputBorder(
               borderSide: BorderSide(color: Color(0xFFD4A017)),
@@ -862,14 +1059,28 @@ class _InterviewDashboardScreenState extends State<InterviewDashboardScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: context.isLightMode
+                    ? context.appTokens.secondaryText
+                    : Colors.white54,
+              ),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _firestoreService.updateLiveMessage(interview.id, controller.text.trim());
+              _firestoreService.updateLiveMessage(
+                interview.id,
+                controller.text.trim(),
+              );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD4A017)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: context.isLightMode
+                  ? context.appTokens.accent
+                  : const Color(0xFFD4A017),
+            ),
             child: const Text('Save', style: TextStyle(color: Colors.black)),
           ),
         ],

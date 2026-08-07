@@ -422,16 +422,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
-                      value: memberships,
-                      child: const NotificationCenterScreen(),
-                    ),
+                    builder: (_) =>
+                        ChangeNotifierProvider<UserMembershipProvider>.value(
+                          value: memberships,
+                          child: const NotificationCenterScreen(),
+                        ),
                   ),
                 );
               },
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
                 decoration: BoxDecoration(
                   color: isLight ? t.inputBackground : const Color(0xFF1F1F1F),
                   borderRadius: BorderRadius.circular(14),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/event_model.dart';
 import '../utils/app_formatters.dart';
+import '../utils/theme.dart';
 import 'interview_detail_screen.dart';
 
 class EventDetailScreen extends StatefulWidget {
@@ -24,13 +25,19 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: isLight ? t.background : Colors.transparent,
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: Icon(
+            Icons.arrow_back,
+            color: isLight ? t.primaryText : Colors.white,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -40,12 +47,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             Center(
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD4A017).withOpacity(0.2),
+                  color: (isLight ? t.accent : const Color(0xFFD4A017))
+                      .withOpacity(0.2),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -63,10 +73,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               child: Text(
                 _event.title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: isLight ? t.primaryText : Colors.white,
                 ),
               ),
             ),
@@ -76,7 +86,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 'Organized by ${_event.clubName}',
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.white.withOpacity(0.7),
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.7),
                 ),
               ),
             ),
@@ -84,9 +96,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1A1A),
+                color: isLight ? t.surface : const Color(0xFF1A1A1A),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.white.withOpacity(0.06)),
+                border: Border.all(
+                  color: isLight ? t.border : Colors.white.withOpacity(0.06),
+                ),
               ),
               child: Column(
                 children: [
@@ -95,24 +109,37 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
+                          color: isLight
+                              ? t.inputBackground
+                              : Colors.white.withOpacity(0.05),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.calendar_today, color: Color(0xFFD4A017), size: 20),
+                        child: Icon(
+                          Icons.calendar_today,
+                          color: isLight ? t.accent : const Color(0xFFD4A017),
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Date & Time',
-                              style: TextStyle(fontSize: 12, color: Colors.grey),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isLight ? t.secondaryText : Colors.grey,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${formatLongDate(_event.date)} at ${formatTime(_event.date)}',
-                              style: const TextStyle(fontSize: 14, color: Colors.white, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isLight ? t.primaryText : Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -125,24 +152,37 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
+                          color: isLight
+                              ? t.inputBackground
+                              : Colors.white.withOpacity(0.05),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.location_on, color: Color(0xFFD4A017), size: 20),
+                        child: Icon(
+                          Icons.location_on,
+                          color: isLight ? t.accent : const Color(0xFFD4A017),
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Venue',
-                              style: TextStyle(fontSize: 12, color: Colors.grey),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isLight ? t.secondaryText : Colors.grey,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               _event.venue,
-                              style: const TextStyle(fontSize: 14, color: Colors.white, fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: isLight ? t.primaryText : Colors.white,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -153,12 +193,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'About Event',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: isLight ? t.primaryText : Colors.white,
               ),
             ),
             const SizedBox(height: 12),
@@ -168,7 +208,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   : _event.description,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withOpacity(0.75),
+                color: isLight
+                    ? t.secondaryText
+                    : Colors.white.withOpacity(0.75),
                 height: 1.5,
               ),
             ),
@@ -183,15 +225,16 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) =>
-                            InterviewDetailScreen(event: _event),
+                        builder: (_) => InterviewDetailScreen(event: _event),
                       ),
                     );
                   },
                   icon: const Icon(Icons.assignment),
                   label: const Text('VIEW INTERVIEW DETAILS'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1A2A6B),
+                    backgroundColor: isLight
+                        ? t.accent
+                        : const Color(0xFF1A2A6B),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(

@@ -14,6 +14,14 @@ const createNotificationPayload = ({ topic, title, body, data }) => ({
   apns: { payload: { aps: { sound: 'default' } } },
 });
 
+const chunkArray = (items, size) => {
+  const chunks = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+};
+
 const recordNotification = async ({
   audience,
   title,
@@ -45,6 +53,134 @@ const getSnippet = (message) => {
   }
   const snippet = message.trim().slice(0, 100);
   return snippet.length < message.length ? `${snippet}...` : snippet;
+};
+
+const resolveUserIdByEmail = async (email) => {
+  if (!email) {
+    return '';
+  }
+
+  const trimmed = email.trim();
+  for (const candidateEmail of [trimmed.toLowerCase(), trimmed]) {
+    const querySnap = await admin
+      .firestore()
+      .collection('users')
+      .where('email', '==', candidateEmail)
+      .limit(1)
+      .get();
+
+    if (!querySnap.empty) {
+      return querySnap.docs[0].id;
+    }
+  }
+
+  return '';
+};
+
+const collectRegisteredRecipientIds = async (interviewId) => {
+  const recipientIds = new Set();
+
+  if (!interviewId) {
+    return recipientIds;
+  }
+
+  const registrationsSnap = await admin
+    .firestore()
+    .collection('registrations')
+    .where('interviewId', '==', interviewId)
+    .get();
+
+  for (const doc of registrationsSnap.docs) {
+    const data = doc.data() || {};
+    const candidateId = data.candidateId?.toString().trim() || '';
+
+    if (candidateId && !candidateId.startsWith('temp_')) {
+      recipientIds.add(candidateId);
+      continue;
+    }
+
+    const resolvedId = await resolveUserIdByEmail(
+      data.candidateEmail?.toString() || '',
+    );
+    if (resolvedId) {
+      recipientIds.add(resolvedId);
+    }
+  }
+
+  return recipientIds;
+};
+
+const collectClubMemberIds = async (clubId) => {
+  const memberIds = new Set();
+
+  if (!clubId) {
+    return memberIds;
+  }
+
+  const membershipsSnap = await admin
+    .firestore()
+    .collection('memberships')
+    .where('clubId', '==', clubId)
+    .get();
+
+  membershipsSnap.docs.forEach((doc) => {
+    const userId = doc.data()?.userId?.toString().trim() || '';
+    if (userId) {
+      memberIds.add(userId);
+    }
+  });
+
+  const membersSnap = await admin
+    .firestore()
+    .collection('clubs')
+    .doc(clubId)
+    .collection('members')
+    .get();
+
+  membersSnap.docs.forEach((doc) => {
+    if (doc.id) {
+      memberIds.add(doc.id);
+    }
+  });
+
+  return memberIds;
+};
+
+const activeCandidatesSignature = (data) =>
+  JSON.stringify(data?.activeCandidates || {});
+
+const pickActiveCandidateUpdate = (beforeData, afterData) => {
+  const beforeActive = beforeData?.activeCandidates || {};
+  const afterActive = afterData?.activeCandidates || {};
+  const changedPanelId = Object.keys(afterActive).find(
+    (panelId) => beforeActive[panelId] !== afterActive[panelId],
+  );
+
+  if (!changedPanelId || !afterActive[changedPanelId]) {
+    return null;
+  }
+
+  const activeCandidateNames = afterData?.activeCandidateNames || {};
+  return {
+    panelId: changedPanelId,
+    candidateName: activeCandidateNames[changedPanelId] || 'A candidate',
+  };
+};
+
+const fetchUsersWithTokens = async (userIds) => {
+  const userDocs = await Promise.all(
+    userIds.map(async (userId) => {
+      const docSnap = await admin.firestore().doc(`users/${userId}`).get();
+      return {
+        uid: userId,
+        token: docSnap.exists && docSnap.data()?.fcmToken
+          ? docSnap.data().fcmToken.toString().trim()
+          : '',
+      };
+    }),
+  );
+
+  return userDocs;
 };
 
 exports.onAnnouncementCreated = onDocumentCreated(
@@ -371,13 +507,17 @@ exports.onInterviewCandidateChange = onDocumentWritten(
         }
       }
 
-      // Check if status changed to 'live'
-      if (beforeData?.status !== 'live' && afterData?.status === 'live') {
+      // Notify registered users, club members, and executives when interview goes live.
+      if (beforeData?.status !== 'live' && afterData?.status === 'live' && clubId) {
         const liveTitle = `${clubName}: Interview is LIVE!`;
         const liveBody = `${eventTitle} interviews are now live!`;
+        const [registeredIds, memberIds] = await Promise.all([
+          collectRegisteredRecipientIds(event.params.interviewId),
+          collectClubMemberIds(clubId),
+        ]);
 
         await recordNotification({
-          audience: 'all',
+          audience: 'club_members',
           title: liveTitle,
           body: liveBody,
           screen: 'events',
@@ -388,7 +528,7 @@ exports.onInterviewCandidateChange = onDocumentWritten(
         });
 
         await admin.messaging().send(createNotificationPayload({
-          topic: 'app_all_users',
+          topic: `club_${clubId}_members`,
           title: liveTitle,
           body: liveBody,
           data: {
@@ -397,35 +537,73 @@ exports.onInterviewCandidateChange = onDocumentWritten(
             clubId,
           },
         }));
+
+        const registeredNonMembers = Array.from(registeredIds).filter(
+          (userId) => !memberIds.has(userId),
+        );
+
+        if (registeredNonMembers.length > 0) {
+          await Promise.all(
+            registeredNonMembers.map((recipientUid) =>
+              recordNotification({
+                audience: 'direct',
+                title: liveTitle,
+                body: liveBody,
+                screen: 'events',
+                clubId,
+                clubName,
+                recipientUid,
+                sourceType: 'interview_live',
+                sourceId: event.params.interviewId,
+              }),
+            ),
+          );
+
+          const recipients = await fetchUsersWithTokens(registeredNonMembers);
+          const tokens = recipients
+            .map((recipient) => recipient.token)
+            .filter((token) => token);
+
+          for (const tokenChunk of chunkArray(tokens, 500)) {
+            await admin.messaging().sendEachForMulticast({
+              tokens: tokenChunk,
+              notification: {
+                title: liveTitle,
+                body: liveBody,
+              },
+              data: {
+                screen: 'events',
+                interviewId: event.params.interviewId,
+                clubId,
+              },
+              android: { priority: 'high' },
+              apns: { payload: { aps: { sound: 'default', badge: 1 } } },
+            });
+          }
+        }
       }
 
-      // Only fire live candidate updates when activeCandidates / currentCandidateId actually changes
-      if (beforeData?.currentCandidateId === afterData?.currentCandidateId) {
+      // Broadcast active candidate changes for the in-app live banner.
+      if (activeCandidatesSignature(beforeData) === activeCandidatesSignature(afterData)) {
         return;
       }
 
-      // If candidate was cleared (interview done/absent), don't send
-      if (!afterData?.currentCandidateId) {
+      const activeUpdate = pickActiveCandidateUpdate(beforeData, afterData);
+      if (!activeUpdate) {
         return;
       }
 
-      const candidateName = afterData.currentCandidateName || 'A candidate';
-      const panelId = afterData.currentPanelId || '';
-
-      let panelName = panelId;
       const panels = afterData.panels || [];
-      const panel = panels.find((p) => p.id === panelId);
-      if (panel) {
-        panelName = panel.name || panelId;
-      }
+      const panel = panels.find((entry) => entry.id === activeUpdate.panelId);
+      const panelName = panel?.name || activeUpdate.panelId;
 
       await admin.messaging().send({
         topic: 'app_all_users',
         data: {
           screen: 'interview_live',
           interviewId: event.params.interviewId,
-          candidateName,
-          panelId,
+          candidateName: activeUpdate.candidateName,
+          panelId: activeUpdate.panelId,
           panelName,
           clubName,
         },

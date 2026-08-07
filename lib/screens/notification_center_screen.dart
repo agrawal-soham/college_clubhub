@@ -17,7 +17,7 @@ class NotificationCenterScreen extends StatelessWidget {
     final isLight = context.isLightMode;
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
         backgroundColor: isLight ? t.surface : const Color(0xFF111111),
         foregroundColor: isLight ? t.primaryText : Colors.white,

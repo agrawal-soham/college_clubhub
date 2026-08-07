@@ -7,6 +7,7 @@ import '../models/interview_model.dart';
 import '../models/registration_model.dart';
 import '../services/firestore_service.dart';
 import '../utils/app_formatters.dart';
+import '../utils/theme.dart';
 import 'interview_registration_form_screen.dart';
 import 'interview_schedule_screen.dart';
 import 'interview_dashboard_screen.dart';
@@ -14,10 +15,7 @@ import '../providers/user_membership_provider.dart';
 import 'package:provider/provider.dart';
 
 class InterviewDetailScreen extends StatefulWidget {
-  const InterviewDetailScreen({
-    super.key,
-    required this.event,
-  });
+  const InterviewDetailScreen({super.key, required this.event});
 
   final Event event;
 
@@ -32,11 +30,13 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: const Text('Interview Details'),
         elevation: 0,
       ),
@@ -64,16 +64,15 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
                 const SizedBox(height: 20),
                 _buildStatusBadge(interview),
                 const SizedBox(height: 20),
-                if (interview.liveMessage != null && interview.liveMessage!.isNotEmpty) ...[
+                if (interview.liveMessage != null &&
+                    interview.liveMessage!.isNotEmpty) ...[
                   _buildLiveMessageBanner(interview),
                   const SizedBox(height: 20),
                 ],
                 _buildEventInfoCard(),
                 const SizedBox(height: 20),
-                if (interview.status == 'live')
-                  _buildLiveBanner(interview),
-                if (interview.status == 'live')
-                  const SizedBox(height: 20),
+                if (interview.status == 'live') _buildLiveBanner(interview),
+                if (interview.status == 'live') const SizedBox(height: 20),
                 _buildPhaseContent(interview),
                 const SizedBox(height: 24),
                 _buildExecutiveActions(interview),
@@ -86,16 +85,24 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Widget _buildNoInterview() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.assignment_outlined,
-              size: 48, color: Colors.white.withOpacity(0.3)),
+          Icon(
+            Icons.assignment_outlined,
+            size: 48,
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.3),
+          ),
           const SizedBox(height: 16),
           Text(
             'Interview not configured yet.',
-            style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 16),
+            style: TextStyle(
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.5),
+              fontSize: 16,
+            ),
           ),
         ],
       ),
@@ -103,6 +110,8 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Widget _buildHeader() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -110,7 +119,9 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFFD4A017).withOpacity(0.2),
+              color: (isLight ? t.accent : const Color(0xFFD4A017)).withOpacity(
+                0.2,
+              ),
               borderRadius: BorderRadius.circular(20),
             ),
             child: const Text(
@@ -128,10 +139,10 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
           child: Text(
             widget.event.title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: isLight ? t.primaryText : Colors.white,
             ),
           ),
         ),
@@ -141,7 +152,7 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
             'by ${widget.event.clubName}',
             style: TextStyle(
               fontSize: 14,
-              color: Colors.white.withOpacity(0.6),
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.6),
             ),
           ),
         ),
@@ -150,28 +161,49 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Widget _buildLiveMessageBanner(Interview interview) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFD4A017).withOpacity(0.15),
+        color: (isLight ? t.accent : const Color(0xFFD4A017)).withOpacity(0.15),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFD4A017).withOpacity(0.3)),
+        border: Border.all(
+          color: (isLight ? t.accent : const Color(0xFFD4A017)).withOpacity(
+            0.3,
+          ),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline, color: Color(0xFFD4A017), size: 24),
+          Icon(
+            Icons.info_outline,
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+            size: 24,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Live Update', style: TextStyle(color: Color(0xFFD4A017), fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  'Live Update',
+                  style: TextStyle(
+                    color: isLight ? t.accent : const Color(0xFFD4A017),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   interview.liveMessage!,
-                  style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
+                  style: TextStyle(
+                    color: isLight ? t.primaryText : Colors.white,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -218,17 +250,24 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Widget _buildEventInfoCard() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
+        color: isLight ? t.surface : const Color(0xFF1A1A1A),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        border: Border.all(
+          color: isLight ? t.border : Colors.white.withOpacity(0.06),
+        ),
       ),
       child: Column(
         children: [
-          _infoRow(Icons.calendar_today, 'Date & Time',
-              '${formatLongDate(widget.event.date)} at ${formatTime(widget.event.date)}'),
+          _infoRow(
+            Icons.calendar_today,
+            'Date & Time',
+            '${formatLongDate(widget.event.date)} at ${formatTime(widget.event.date)}',
+          ),
           const SizedBox(height: 14),
           _infoRow(Icons.location_on, 'Venue', widget.event.venue),
         ],
@@ -237,29 +276,43 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
   }
 
   Widget _infoRow(IconData icon, String label, String value) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: isLight ? t.inputBackground : Colors.white.withOpacity(0.05),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: const Color(0xFFD4A017), size: 18),
+          child: Icon(
+            icon,
+            color: isLight ? t.accent : const Color(0xFFD4A017),
+            size: 18,
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isLight ? t.secondaryText : Colors.grey,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 13,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600)),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isLight ? t.primaryText : Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),
@@ -312,20 +365,30 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Currently Interviewing',
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w500)),
+                    const Text(
+                      'Currently Interviewing',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.white70,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                     const SizedBox(height: 3),
-                    Text(name,
-                        style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white)),
-                    Text('Panel: $panelName',
-                        style: const TextStyle(
-                            fontSize: 12, color: Colors.white70)),
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Text(
+                      'Panel: $panelName',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -335,16 +398,13 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
       );
     }
 
-    return Column(
-      children: liveWidgets,
-    );
+    return Column(children: liveWidgets);
   }
 
   Widget _buildPhaseContent(Interview interview) {
     return switch (interview.status) {
       'registration' => _buildRegistrationPhase(interview),
-      'scheduled' || 'live' || 'completed' =>
-        _buildSchedulePhase(interview),
+      'scheduled' || 'live' || 'completed' => _buildSchedulePhase(interview),
       _ => const SizedBox.shrink(),
     };
   }
@@ -357,7 +417,11 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
         children: [
           _sectionTitle('Registration'),
           const SizedBox(height: 8),
-          _infoRow(Icons.timer_outlined, 'Deadline', formatLongDate(interview.deadline)),
+          _infoRow(
+            Icons.timer_outlined,
+            'Deadline',
+            formatLongDate(interview.deadline),
+          ),
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
@@ -369,7 +433,11 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
             ),
             child: Column(
               children: [
-                Icon(Icons.lock_outline, color: Colors.white.withOpacity(0.5), size: 32),
+                Icon(
+                  Icons.lock_outline,
+                  color: Colors.white.withOpacity(0.5),
+                  size: 32,
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'Sign in to register for this interview.',
@@ -388,12 +456,18 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
       children: [
         _sectionTitle('Registration'),
         const SizedBox(height: 8),
-        _infoRow(Icons.timer_outlined, 'Deadline',
-            formatLongDate(interview.deadline)),
+        _infoRow(
+          Icons.timer_outlined,
+          'Deadline',
+          formatLongDate(interview.deadline),
+        ),
         const SizedBox(height: 16),
         StreamBuilder<Registration?>(
           stream: _firestoreService.streamUserRegistration(
-              interview.id, userId, _currentUser?.email),
+            interview.id,
+            userId,
+            _currentUser?.email,
+          ),
           builder: (context, regSnap) {
             final registration = regSnap.data;
             if (registration != null) {
@@ -404,19 +478,26 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
                   color: const Color(0xFF1A3A1A),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                      color: const Color(0xFF66BB6A).withOpacity(0.3)),
+                    color: const Color(0xFF66BB6A).withOpacity(0.3),
+                  ),
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.check_circle,
-                        color: Color(0xFF66BB6A), size: 20),
+                    Icon(
+                      Icons.check_circle,
+                      color: Color(0xFF66BB6A),
+                      size: 20,
+                    ),
                     SizedBox(width: 10),
-                    Text('You are registered!',
-                        style: TextStyle(
-                            color: Color(0xFF66BB6A),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15)),
+                    Text(
+                      'You are registered!',
+                      style: TextStyle(
+                        color: Color(0xFF66BB6A),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -466,7 +547,8 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: () => _openGoogleForm(interview.googleFormUrl!),
+                      onPressed: () =>
+                          _openGoogleForm(interview.googleFormUrl!),
                       icon: const Icon(Icons.open_in_new),
                       label: const Text('REGISTER VIA GOOGLE FORM'),
                       style: OutlinedButton.styleFrom(
@@ -598,7 +680,10 @@ class _InterviewDetailScreenState extends State<InterviewDetailScreen> {
     final uri = Uri.tryParse(url.trim());
     if (uri != null) {
       try {
-        final success = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        final success = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
         if (!success) {
           await launchUrl(uri);
         }

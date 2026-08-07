@@ -348,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
                 _buildSectionHeader('Upcoming Events', '', null),
                 const SizedBox(height: 14),
-                _buildEvents(data.upcomingEvents),
+                _buildEventsSection(data.upcomingEvents),
                 const SizedBox(height: 28),
                 _buildSectionHeader(
                   'Announcements',
@@ -749,10 +749,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 final memberships = context.read<UserMembershipProvider>();
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
-                      value: memberships,
-                      child: const NotificationCenterScreen(),
-                    ),
+                    builder: (_) =>
+                        ChangeNotifierProvider<UserMembershipProvider>.value(
+                          value: memberships,
+                          child: const NotificationCenterScreen(),
+                        ),
                   ),
                 );
               },
@@ -906,7 +907,76 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildEvents(List<Event> events) {
+  Widget _buildEventsSection(List<Event> events) {
+    final liveEvents = events
+        .where(
+          (event) =>
+              event.type == EventType.interview &&
+              event.status == EventStatus.live,
+        )
+        .toList();
+    final upcomingEvents = events
+        .where((event) => !liveEvents.contains(event))
+        .toList();
+
+    if (liveEvents.isEmpty && upcomingEvents.isEmpty) {
+      return _buildEmptyState(
+        icon: Icons.event_busy_outlined,
+        title: 'No upcoming events found.',
+        message: 'Add event documents in Firestore to populate this section.',
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (liveEvents.isNotEmpty) ...[
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF5350).withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFEF5350)),
+                ),
+                child: const Text(
+                  'LIVE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFFF8A80),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Live Interviews',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _buildEvents(liveEvents, highlightLive: true),
+          const SizedBox(height: 20),
+        ],
+        if (upcomingEvents.isNotEmpty)
+          _buildEvents(upcomingEvents)
+        else if (liveEvents.isNotEmpty)
+          _buildEmptyState(
+            icon: Icons.event_outlined,
+            title: 'No other upcoming events.',
+            message: 'More events will appear here when scheduled.',
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEvents(List<Event> events, {bool highlightLive = false}) {
     if (events.isEmpty) {
       return _buildEmptyState(
         icon: Icons.event_busy_outlined,
@@ -923,11 +993,18 @@ class _HomeScreenState extends State<HomeScreen> {
         separatorBuilder: (context, index) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final event = events[index];
+          final isLive =
+              highlightLive || event.status == EventStatus.live;
           return Container(
             width: 210,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withOpacity(0.07)),
+              border: Border.all(
+                color: isLive
+                    ? const Color(0xFFEF5350).withOpacity(0.85)
+                    : Colors.white.withOpacity(0.07),
+                width: isLive ? 2 : 1,
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -945,6 +1022,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Stack(
                     children: [
+                      if (isLive)
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEF5350).withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              'LIVE',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         top: 10,
                         right: 10,

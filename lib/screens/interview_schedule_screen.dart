@@ -5,6 +5,7 @@ import '../models/interview_model.dart';
 import '../models/registration_model.dart';
 import '../services/firestore_service.dart';
 import '../utils/app_formatters.dart';
+import '../utils/theme.dart';
 
 class InterviewScheduleScreen extends StatefulWidget {
   const InterviewScheduleScreen({
@@ -31,8 +32,9 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
   @override
   void initState() {
     super.initState();
-    final panelCount =
-        widget.interview.panels.isEmpty ? 1 : widget.interview.panels.length;
+    final panelCount = widget.interview.panels.isEmpty
+        ? 1
+        : widget.interview.panels.length;
     _tabController = TabController(length: panelCount, vsync: this);
   }
 
@@ -45,29 +47,39 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
   @override
   Widget build(BuildContext context) {
     final panels = widget.interview.panels;
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D0D),
+      backgroundColor: isLight ? t.background : const Color(0xFF0D0D0D),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF111111),
-        foregroundColor: Colors.white,
+        backgroundColor: isLight ? t.surface : const Color(0xFF111111),
+        foregroundColor: isLight ? t.primaryText : Colors.white,
         title: const Text('Interview Schedule'),
         elevation: 0,
         bottom: panels.length > 1
             ? TabBar(
                 controller: _tabController,
                 isScrollable: panels.length > 3,
-                indicatorColor: const Color(0xFFD4A017),
-                labelColor: const Color(0xFFD4A017),
-                unselectedLabelColor: Colors.white54,
+                indicatorColor: isLight ? t.accent : const Color(0xFFD4A017),
+                labelColor: isLight ? t.accent : const Color(0xFFD4A017),
+                unselectedLabelColor: isLight
+                    ? t.secondaryText
+                    : Colors.white54,
                 tabs: panels.map((p) => Tab(text: p.name)).toList(),
               )
             : null,
       ),
       body: panels.isEmpty
           ? Center(
-              child: Text('No panels configured.',
-                  style: TextStyle(color: Colors.white.withOpacity(0.5))),
+              child: Text(
+                'No panels configured.',
+                style: TextStyle(
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.5),
+                ),
+              ),
             )
           : TabBarView(
               controller: _tabController,
@@ -77,13 +89,19 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
   }
 
   Widget _buildPanelTab(Panel panel) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return StreamBuilder<List<Registration>>(
-      stream:
-          _firestoreService.streamPanelRegistrations(widget.interview.id, panel.id),
+      stream: _firestoreService.streamPanelRegistrations(
+        widget.interview.id,
+        panel.id,
+      ),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: Color(0xFFD4A017)),
+          return Center(
+            child: CircularProgressIndicator(
+              color: isLight ? t.accent : const Color(0xFFD4A017),
+            ),
           );
         }
 
@@ -93,11 +111,22 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.people_outline,
-                    size: 48, color: Colors.white.withOpacity(0.2)),
+                Icon(
+                  Icons.people_outline,
+                  size: 48,
+                  color: isLight
+                      ? t.secondaryText
+                      : Colors.white.withOpacity(0.2),
+                ),
                 const SizedBox(height: 12),
-                Text('No candidates assigned to ${panel.name}.',
-                    style: TextStyle(color: Colors.white.withOpacity(0.5))),
+                Text(
+                  'No candidates assigned to ${panel.name}.',
+                  style: TextStyle(
+                    color: isLight
+                        ? t.secondaryText
+                        : Colors.white.withOpacity(0.5),
+                  ),
+                ),
               ],
             ),
           );
@@ -119,14 +148,18 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
   }
 
   Widget _buildPanelHeader(Panel panel) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
+          color: isLight ? t.surface : const Color(0xFF1A1A1A),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withOpacity(0.06)),
+          border: Border.all(
+            color: isLight ? t.border : Colors.white.withOpacity(0.06),
+          ),
         ),
         child: Row(
           children: [
@@ -136,23 +169,33 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
                 color: const Color(0xFFD4A017).withOpacity(0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child:
-                  const Icon(Icons.groups, color: Color(0xFFD4A017), size: 20),
+              child: const Icon(
+                Icons.groups,
+                color: Color(0xFFD4A017),
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(panel.name,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15)),
+                  Text(
+                    panel.name,
+                    style: TextStyle(
+                      color: isLight ? t.primaryText : Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
+                  ),
                   if (panel.room.isNotEmpty)
-                    Text('Room: ${panel.room}',
-                        style:
-                            const TextStyle(color: Colors.grey, fontSize: 12)),
+                    Text(
+                      'Room: ${panel.room}',
+                      style: TextStyle(
+                        color: isLight ? t.secondaryText : Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -163,6 +206,8 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
   }
 
   Widget _buildCandidateRow(Registration reg, int displayIndex) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
     final isCurrentUser = _currentUser?.uid == reg.candidateId;
     final statusColor = _statusColor(reg.status);
     final statusLabel = _statusLabel(reg.status);
@@ -172,13 +217,17 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: isCurrentUser
-            ? const Color(0xFFD4A017).withOpacity(0.08)
-            : const Color(0xFF151515),
+            ? (isLight
+                  ? t.accent.withOpacity(0.08)
+                  : const Color(0xFFD4A017).withOpacity(0.08))
+            : (isLight ? t.surface : const Color(0xFF151515)),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isCurrentUser
-              ? const Color(0xFFD4A017).withOpacity(0.3)
-              : Colors.white.withOpacity(0.04),
+              ? (isLight
+                    ? t.accent.withOpacity(0.3)
+                    : const Color(0xFFD4A017).withOpacity(0.3))
+              : (isLight ? t.border : Colors.white.withOpacity(0.04)),
         ),
       ),
       child: Row(
@@ -189,15 +238,17 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
             height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.06),
+              color: isLight
+                  ? t.inputBackground
+                  : Colors.white.withOpacity(0.06),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               '${reg.slotNumber ?? displayIndex}',
               style: TextStyle(
                 color: isCurrentUser
-                    ? const Color(0xFFD4A017)
-                    : Colors.white70,
+                    ? (isLight ? t.accent : const Color(0xFFD4A017))
+                    : (isLight ? t.primaryText : Colors.white70),
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
@@ -216,8 +267,8 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
                         reg.candidateName ?? 'Candidate',
                         style: TextStyle(
                           color: isCurrentUser
-                              ? const Color(0xFFD4A017)
-                              : Colors.white,
+                              ? (isLight ? t.accent : const Color(0xFFD4A017))
+                              : (isLight ? t.primaryText : Colors.white),
                           fontWeight: FontWeight.w500,
                           fontSize: 14,
                         ),
@@ -226,9 +277,13 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
                     ),
                     if (isCurrentUser) ...[
                       const SizedBox(width: 6),
-                      const Text('(You)',
-                          style: TextStyle(
-                              color: Color(0xFFD4A017), fontSize: 11)),
+                      const Text(
+                        '(You)',
+                        style: TextStyle(
+                          color: Color(0xFFD4A017),
+                          fontSize: 11,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -236,7 +291,10 @@ class _InterviewScheduleScreenState extends State<InterviewScheduleScreen>
                   const SizedBox(height: 3),
                   Text(
                     '${formatShortDate(reg.scheduledTime!)} at ${formatTime(reg.scheduledTime!)}',
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    style: TextStyle(
+                      color: isLight ? t.secondaryText : Colors.grey,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ],
