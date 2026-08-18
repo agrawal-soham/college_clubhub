@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/announcement_model.dart';
 import '../models/club_detail_model.dart';
@@ -68,8 +69,12 @@ class FirestoreService {
       return Stream.value(const <AppNotificationItem>[]);
     }
 
+    final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
+    final thirtyDaysAgoTimestamp = Timestamp.fromDate(thirtyDaysAgo);
+
     return _db
         .collection('notifications')
+        .where('createdAt', isGreaterThanOrEqualTo: thirtyDaysAgoTimestamp)
         .orderBy('createdAt', descending: true)
         .limit(limit)
         .snapshots()
@@ -597,7 +602,13 @@ class FirestoreService {
     batch.update(_db.collection('interviews').doc(interviewId), {
       'status': status,
     });
-    batch.update(_db.collection('events').doc(interviewId), {'status': status});
+    
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? 'unknown';
+    batch.update(_db.collection('events').doc(interviewId), {
+      'status': status,
+      'updatedBy': uid,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
     await batch.commit();
   }
 

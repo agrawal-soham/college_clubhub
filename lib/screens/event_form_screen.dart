@@ -170,6 +170,25 @@ class _EventFormScreenState extends State<EventFormScreen> {
       type: _selectedEventType,
     );
 
+    if (!widget.isEditMode && _selectedEventType == EventType.interview) {
+      setState(() => _isSaving = false);
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => InterviewSetupScreen(
+            clubId: widget.clubId,
+            pendingEventRequest: request,
+            actorUid: user.uid,
+          ),
+        ),
+      );
+      if (result == 'created') {
+        if (!mounted) return;
+        Navigator.pop(context, 'created');
+      }
+      return;
+    }
+
     try {
       if (widget.isEditMode) {
         await _firestoreService.updateEvent(
@@ -542,7 +561,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                     ],
                   ),
                 ),
-                if (_selectedEventType == EventType.interview) ...[
+                if (_selectedEventType == EventType.interview && widget.isEditMode) ...[
                   const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
@@ -611,7 +630,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
                             ),
                           )
                         : Text(
-                            widget.isEditMode ? 'SAVE CHANGES' : 'CREATE EVENT',
+                            widget.isEditMode 
+                                ? 'SAVE CHANGES' 
+                                : (_selectedEventType == EventType.interview 
+                                    ? 'NEXT: CONFIGURE INTERVIEW' 
+                                    : 'CREATE EVENT'),
                           ),
                   ),
                 ),

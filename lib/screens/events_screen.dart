@@ -481,11 +481,14 @@ class _EventsScreenState extends State<EventsScreen> {
         .toList();
     final upcomingEvents = events
         .where(
-          (e) =>
-              (!e.isPast || liveEvents.contains(e)) && !liveEvents.contains(e),
+          (e) => !e.isPast && !liveEvents.contains(e),
         )
         .toList();
-    final pastEvents = events.where((e) => e.isPast).toList();
+    final pastEvents = events
+        .where(
+          (e) => e.isPast && !liveEvents.contains(e),
+        )
+        .toList();
 
     upcomingEvents.sort((a, b) => a.date.compareTo(b.date));
 

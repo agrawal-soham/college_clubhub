@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../models/interview_model.dart';
+import '../models/requests/create_event_request.dart';
 import '../services/firestore_service.dart';
 import '../utils/theme.dart';
 
 class InterviewSetupScreen extends StatefulWidget {
   const InterviewSetupScreen({
     super.key,
-    required this.eventId,
+    this.eventId,
     required this.clubId,
     this.existingInterview,
+    this.pendingEventRequest,
+    this.actorUid,
   });
 
-  final String eventId;
+  final String? eventId;
   final String clubId;
   final Interview? existingInterview;
+  final CreateEventRequest? pendingEventRequest;
+  final String? actorUid;
 
   @override
   State<InterviewSetupScreen> createState() => _InterviewSetupScreenState();
@@ -57,9 +62,9 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
 
   Future<void> _loadInterviewData() async {
     Interview? existing = widget.existingInterview;
-    if (existing == null) {
+    if (existing == null && widget.eventId != null) {
       try {
-        existing = await _firestoreService.getInterview(widget.eventId);
+        existing = await _firestoreService.getInterview(widget.eventId!);
       } catch (e) {
         // Ignore error and use defaults if failed to fetch
       }
@@ -542,6 +547,19 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     });
 
     try {
+      String currentEventId = widget.eventId ?? '';
+      
+      if (widget.pendingEventRequest != null && widget.actorUid != null) {
+        currentEventId = await _firestoreService.createEvent(
+          actorUid: widget.actorUid!,
+          request: widget.pendingEventRequest!,
+        );
+      }
+
+      if (currentEventId.isEmpty) {
+        throw Exception('Event ID is missing. Cannot save interview.');
+      }
+
       final panels = _panels.asMap().entries.map((entry) {
         final p = entry.value;
         return Panel(
@@ -555,8 +573,8 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
       }).toList();
 
       final interview = Interview(
-        id: widget.eventId,
-        eventId: widget.eventId,
+        id: currentEventId,
+        eventId: currentEventId,
         clubId: widget.clubId,
         deadline: _deadline,
         formFields: const [],
@@ -582,7 +600,8 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
           backgroundColor: Color(0xFF2E7D32),
         ),
       );
-      Navigator.pop(context, 'saved');
+      // Return 'created' instead of 'saved' if this was a new event being created
+      Navigator.pop(context, widget.pendingEventRequest != null ? 'created' : 'saved');
     } catch (e) {
       setState(() {
         _errorText = 'Could not save: ${e.toString()}';

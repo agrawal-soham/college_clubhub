@@ -429,6 +429,8 @@ class _HomeScreenState extends State<HomeScreen> {
         final announcements = snapshot.data ?? <Announcement>[];
         final memberships = context.watch<UserMembershipProvider>();
         final hasMemberships = memberships.roleByClubId.isNotEmpty;
+        final t = context.appTokens;
+        final isLight = context.isLightMode;
         final filteredAnnouncements = _applyNoticeFilters(
           announcements: announcements,
           memberships: memberships,
@@ -444,12 +446,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               children: [
-                const Text(
+                Text(
                   'NOTICES',
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    color: isLight ? t.primaryText : Colors.white,
                     letterSpacing: 1.2,
                   ),
                 ),
