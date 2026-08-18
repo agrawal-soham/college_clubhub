@@ -9,7 +9,6 @@ import '../models/event_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import '../utils/theme.dart';
-import 'announcement_form_screen.dart';
 import 'club_settings_screen.dart';
 import 'event_form_screen.dart';
 import '../widgets/role_gate.dart';
@@ -64,6 +63,13 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     final hadPending = memberships.hasPendingRequest(clubId);
     final previousRole = memberships.roleInClub(clubId);
 
+    if (wasMember) {
+      final confirmed = await _confirmLeaveClub();
+      if (confirmed != true) {
+        return;
+      }
+    }
+
     setState(() => _isMembershipActionInProgress = true);
 
     try {
@@ -110,6 +116,46 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     }
   }
 
+  Future<bool?> _confirmLeaveClub() {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+        title: Text(
+          'Leave Club',
+          style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+        ),
+        content: Text(
+          'Are you sure you want to leave the club?',
+          style: TextStyle(
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.75),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(
+              'No',
+              style: TextStyle(
+                color: isLight ? t.secondaryText : Colors.white70,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF8B1A1A),
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Yes'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openEventForm({required Club club, Event? event}) async {
     final memberships = context.read<UserMembershipProvider>();
     final result = await Navigator.push<String>(
@@ -137,29 +183,6 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
         };
         _showSnackBar(message);
       }
-    }
-  }
-
-  Future<void> _openAnnouncementForm({required Club club}) async {
-    final memberships = context.read<UserMembershipProvider>();
-    final result = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
-          value: memberships,
-          child: AnnouncementFormScreen(clubId: club.id, clubName: club.name),
-        ),
-      ),
-    );
-
-    if (result != null && mounted) {
-      final message = switch (result) {
-        'created' => 'Announcement created.',
-        'updated' => 'Announcement updated.',
-        'deleted' => 'Announcement deleted.',
-        _ => 'Announcement changed.',
-      };
-      _showSnackBar(message);
     }
   }
 
@@ -258,6 +281,10 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                       child: Column(
                         children: [
                           _buildHero(detail, memberships),
+                          _buildMembershipActionButton(
+                            detail.club,
+                            memberships,
+                          ),
                           Container(
                             color: isLight
                                 ? t.surface
@@ -361,7 +388,9 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (memberships.isAppAdmin || memberships.isExecutive(club.id))
+          if (memberships.isAppAdmin ||
+              memberships.isExecutive(club.id) ||
+              memberships.isMember(club.id))
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: GestureDetector(
@@ -427,157 +456,126 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
 
     return Column(
       children: [
-        if (club.imageAssetPath != null)
-          SizedBox(
-            width: double.infinity,
-            height: 200,
-            child: Image.asset(club.imageAssetPath!, fit: BoxFit.cover),
-          )
-        else
-          Container(
-            width: double.infinity,
-            height: 200,
-            color: isLight ? t.surface : const Color(0xFF151515),
-          ),
-        Container(
-          width: double.infinity,
-          color: isLight ? t.surface : const Color(0xFF1A1A1A),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 10,
-            runSpacing: 10,
-            children: [
+        Stack(
+          children: [
+            if (club.imageAssetPath != null)
+              SizedBox(
+                width: double.infinity,
+                height: 200,
+                child: Image.asset(club.imageAssetPath!, fit: BoxFit.cover),
+              )
+            else
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: isLight
-                      ? t.subtle
-                      : Colors.black.withOpacity(0.22),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isLight
-                        ? t.border
-                        : Colors.white.withOpacity(0.12),
-                  ),
-                ),
-                child: Text(
-                  roleLabel,
-                  style: TextStyle(
-                    color: hasPending && !isMember
-                        ? (isLight
-                              ? const Color(0xFF8A6910)
-                              : const Color(0xFFFFD54F))
-                        : (isLight ? t.primaryText : Colors.white),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                width: double.infinity,
+                height: 200,
+                color: isLight ? t.surface : const Color(0xFF151515),
               ),
-              ElevatedButton(
-                onPressed: _isMembershipActionInProgress
-                    ? null
-                    : () => _handleMembershipAction(club.id),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isMember
-                      ? (isLight
-                            ? t.subtle
-                            : Colors.white.withOpacity(0.12))
-                      : hasPending
-                      ? (isLight
-                            ? t.subtle
-                            : Colors.white.withOpacity(0.12))
-                      : (isLight ? t.accent : const Color(0xFFD4A017)),
-                  foregroundColor: isMember || hasPending
-                      ? (isLight ? t.primaryText : Colors.white)
-                      : (isLight ? Colors.white : Colors.black),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                ),
-                child: _isMembershipActionInProgress
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: isMember || hasPending
-                              ? (isLight ? t.primaryText : Colors.white)
-                              : (isLight ? Colors.white : Colors.black),
-                        ),
-                      )
-                    : Text(
-                        isMember
-                            ? 'LEAVE CLUB'
-                            : hasPending
-                            ? 'CANCEL REQUEST'
-                            : 'REQUEST TO JOIN',
-                      ),
+            Positioned(
+              top: 14,
+              right: 16,
+              child: _buildRoleBadge(
+                roleLabel,
+                isPending: hasPending && !isMember,
               ),
-              RoleGate(
-                clubId: club.id,
-                requiredRole: AccessRole.executive,
-                child: OutlinedButton.icon(
-                  onPressed: () => _openEventForm(club: club),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: isLight ? t.primaryText : Colors.white,
-                    backgroundColor: isLight
-                        ? t.surface
-                        : Colors.black26,
-                    side: BorderSide(
-                      color: isLight
-                          ? t.border
-                          : Colors.white.withOpacity(0.2),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
-                  icon: Icon(
-                    Icons.add_circle_outline,
-                    size: 18,
-                    color: isLight ? t.primaryText : Colors.white,
-                  ),
-                  label: const Text('ADD EVENT'),
-                ),
-              ),
-              RoleGate(
-                clubId: club.id,
-                requiredRole: AccessRole.member,
-                child: OutlinedButton.icon(
-                  onPressed: () => _openAnnouncementForm(club: club),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: isLight ? t.primaryText : Colors.white,
-                    backgroundColor: isLight
-                        ? t.surface
-                        : Colors.black26,
-                    side: BorderSide(
-                      color: isLight
-                          ? t.border
-                          : Colors.white.withOpacity(0.2),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                  ),
-                  icon: Icon(
-                    Icons.campaign_outlined,
-                    size: 18,
-                    color: isLight ? t.primaryText : Colors.white,
-                  ),
-                  label: const Text('ADD NOTICE'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  Widget _buildRoleBadge(String label, {required bool isPending}) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isLight
+            ? t.surface.withOpacity(0.92)
+            : Colors.black.withOpacity(0.58),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isPending
+              ? (isLight ? t.accent : const Color(0xFFFFD54F))
+              : (isLight ? t.border : Colors.white.withOpacity(0.18)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isLight ? 0.08 : 0.28),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: isPending
+              ? (isLight ? const Color(0xFF8A6910) : const Color(0xFFFFD54F))
+              : (isLight ? t.primaryText : Colors.white),
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMembershipActionButton(
+    Club club,
+    UserMembershipProvider memberships,
+  ) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    final isMember = memberships.isMember(club.id);
+    final hasPending = memberships.hasPendingRequest(club.id);
+    final label = isMember
+        ? 'LEAVE CLUB'
+        : hasPending
+        ? 'CANCEL REQUEST'
+        : 'REQUEST TO JOIN';
+
+    return Container(
+      width: double.infinity,
+      color: Colors.transparent,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _isMembershipActionInProgress
+              ? null
+              : () => _handleMembershipAction(club.id),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isMember || hasPending
+                ? (isLight ? t.subtle : Colors.white.withOpacity(0.12))
+                : (isLight ? t.accent : const Color(0xFFD4A017)),
+            foregroundColor: isMember || hasPending
+                ? (isLight ? t.primaryText : Colors.white)
+                : (isLight ? Colors.white : Colors.black),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          child: _isMembershipActionInProgress
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: isMember || hasPending
+                        ? (isLight ? t.primaryText : Colors.white)
+                        : (isLight ? Colors.white : Colors.black),
+                  ),
+                )
+              : Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+        ),
+      ),
     );
   }
 
@@ -617,7 +615,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
             children: [
               Text(
                 club.description.trim().isEmpty
-                    ? 'No club description provided.'
+                    ? 'This club has not added a description yet. Check back soon for its mission, activities, and member highlights.'
                     : club.description,
                 style: TextStyle(
                   fontSize: 13.5,
@@ -632,11 +630,13 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (club.founded.trim().isNotEmpty) _buildChip(club.founded),
-                  if (club.faculty.trim().isNotEmpty) _buildChip(club.faculty),
+                  if (club.founded.trim().isNotEmpty)
+                    _buildChip(Icons.calendar_today_outlined, club.founded),
+                  if (club.faculty.trim().isNotEmpty)
+                    _buildChip(Icons.school_outlined, club.faculty),
                   if (club.location.trim().isNotEmpty)
-                    _buildChip(club.location),
-                  _buildChip(club.category),
+                    _buildChip(Icons.location_on_outlined, club.location),
+                  _buildChip(Icons.local_offer_outlined, club.category),
                 ],
               ),
             ],
@@ -745,7 +745,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
     );
   }
 
-  Widget _buildChip(String label) {
+  Widget _buildChip(IconData icon, String label) {
     final t = context.appTokens;
     final isLight = context.isLightMode;
     return Container(
@@ -757,13 +757,24 @@ class _ClubDetailScreenState extends State<ClubDetailScreen> {
           color: isLight ? t.border : Colors.white.withOpacity(0.1),
         ),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          color: isLight ? t.primaryText : Colors.white.withOpacity(0.7),
-          fontWeight: FontWeight.w500,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 13,
+            color: isLight ? t.secondaryText : Colors.white.withOpacity(0.6),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: isLight ? t.primaryText : Colors.white.withOpacity(0.7),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }

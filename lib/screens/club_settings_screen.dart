@@ -8,7 +8,9 @@ import '../models/join_request_model.dart';
 import '../providers/user_membership_provider.dart';
 import '../services/firestore_service.dart';
 import '../utils/theme.dart';
+import 'announcement_form_screen.dart';
 import 'club_form_screen.dart';
+import 'event_form_screen.dart';
 
 class ClubSettingsScreen extends StatefulWidget {
   const ClubSettingsScreen({
@@ -41,16 +43,22 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
   }
 
   Future<_ClubSettingsData> _loadSettings() async {
+    final memberships = context.read<UserMembershipProvider>();
+    final canViewPendingRequests =
+        memberships.isAppAdmin || memberships.isExecutive(widget.clubId);
     final results = await Future.wait<dynamic>([
       _firestoreService.getClubById(widget.clubId),
       _firestoreService.getClubMembers(widget.clubId),
-      _firestoreService.getPendingJoinRequests(widget.clubId),
+      if (canViewPendingRequests)
+        _firestoreService.getPendingJoinRequests(widget.clubId),
     ]);
 
     return _ClubSettingsData(
       club: (results[0] as Club?) ?? widget.initialClub,
       members: results[1] as List<ClubMember>,
-      pendingRequests: results[2] as List<JoinRequestModel>,
+      pendingRequests: canViewPendingRequests
+          ? results[2] as List<JoinRequestModel>
+          : const <JoinRequestModel>[],
     );
   }
 
@@ -95,6 +103,54 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     );
   }
 
+  Future<void> _openEventForm(Club club) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: EventFormScreen(clubId: club.id, clubName: club.name),
+        ),
+      ),
+    );
+
+    if (result == null) {
+      return;
+    }
+
+    _hasChanged = true;
+    if (!mounted) {
+      return;
+    }
+
+    _showSnackBar('Event created.');
+  }
+
+  Future<void> _openAnnouncementForm(Club club) async {
+    final memberships = context.read<UserMembershipProvider>();
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChangeNotifierProvider<UserMembershipProvider>.value(
+          value: memberships,
+          child: AnnouncementFormScreen(clubId: club.id, clubName: club.name),
+        ),
+      ),
+    );
+
+    if (result == null) {
+      return;
+    }
+
+    _hasChanged = true;
+    if (!mounted) {
+      return;
+    }
+
+    _showSnackBar('Notice created.');
+  }
+
   Future<bool> _handlePop() async {
     Navigator.of(context).pop(_hasChanged ? 'changed' : null);
     return false;
@@ -134,7 +190,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
       );
 
       if (member.id == _currentUser?.uid) {
-        await context.read<UserMembershipProvider>().refresh();
+        await memberships.refresh();
       }
 
       _hasChanged = true;
@@ -309,8 +365,10 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     final memberships = context.watch<UserMembershipProvider>();
     final t = context.appTokens;
     final isLight = context.isLightMode;
-    final isAllowed =
+    final isManager =
         memberships.isAppAdmin || memberships.isExecutive(widget.clubId);
+    final isClubMember = memberships.isMember(widget.clubId);
+    final isAllowed = isManager || isClubMember;
 
     if (memberships.isLoading && !memberships.hasLoaded) {
       return Scaffold(
@@ -406,6 +464,8 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                   children: [
                     _buildClubOverview(data.club),
                     const SizedBox(height: 20),
+                    _buildClubActionsSection(data.club, memberships),
+                    const SizedBox(height: 20),
                     if (memberships.isAppAdmin)
                       SizedBox(
                         width: double.infinity,
@@ -439,9 +499,11 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                           label: const Text('DELETE CLUB'),
                         ),
                       ),
-                    const SizedBox(height: 28),
-                    _buildPendingRequestsSection(data.pendingRequests),
-                    const SizedBox(height: 28),
+                    if (memberships.isAppAdmin) const SizedBox(height: 28),
+                    if (isManager) ...[
+                      _buildPendingRequestsSection(data.pendingRequests),
+                      const SizedBox(height: 28),
+                    ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -531,6 +593,80 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
           _buildEmptyState('No pending join requests.')
         else
           ...requests.map(_buildPendingRequestCard),
+      ],
+    );
+  }
+
+  Widget _buildClubActionsSection(
+    Club club,
+    UserMembershipProvider memberships,
+  ) {
+    final t = context.appTokens;
+    final isLight = context.isLightMode;
+    final canAddEvent =
+        memberships.isAppAdmin || memberships.isExecutive(widget.clubId);
+    final canAddNotice =
+        memberships.isAppAdmin ||
+        memberships.isExecutive(widget.clubId) ||
+        memberships.isMember(widget.clubId);
+
+    if (!canAddEvent && !canAddNotice) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Club Actions',
+          style: TextStyle(
+            color: isLight ? t.primaryText : Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (canAddEvent)
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _openEventForm(club),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: isLight ? t.primaryText : Colors.white,
+                backgroundColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+                side: BorderSide(
+                  color: isLight ? t.border : Colors.white.withOpacity(0.12),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('ADD EVENT'),
+            ),
+          ),
+        if (canAddEvent && canAddNotice) const SizedBox(height: 10),
+        if (canAddNotice)
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _openAnnouncementForm(club),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: isLight ? t.primaryText : Colors.white,
+                backgroundColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+                side: BorderSide(
+                  color: isLight ? t.border : Colors.white.withOpacity(0.12),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.campaign_outlined),
+              label: const Text('ADD NOTICE'),
+            ),
+          ),
       ],
     );
   }

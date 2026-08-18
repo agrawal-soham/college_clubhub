@@ -385,6 +385,24 @@ service cloud.firestore {
           request.resource.data.memberCount == resource.data.memberCount &&
           request.resource.data.updatedBy is string;
     }
+    function clubExecutiveUpdateIsValid() {
+  return request.resource.data.diff(resource.data)
+    .changedKeys()
+    .hasOnly([
+      'description',
+      'tagline', 
+      'founded',
+      'faculty',
+      'location',
+      'updatedBy',
+      'updatedAt',
+    ]) &&
+    request.resource.data.name == resource.data.name &&
+    request.resource.data.category == resource.data.category &&
+    request.resource.data.memberCount == resource.data.memberCount &&
+    request.resource.data.createdBy == resource.data.createdBy &&
+    request.resource.data.createdAt == resource.data.createdAt;
+}
 
 
 
@@ -489,8 +507,7 @@ service cloud.firestore {
           joinRequestResolveIsValid() &&
           (isAdmin() || isClubExecutive(resource.data.clubId));
       allow delete: if isSignedIn() &&
-          resource.data.userId == request.auth.uid &&
-          resource.data.status == 'pending';
+          resource.data.userId == request.auth.uid;
     }
 
     match /users/{userId} {
@@ -518,9 +535,10 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAdmin() && clubCreateShapeIsValid();
       allow update: if
-          (isAdmin() && clubManagedUpdateIsValid()) ||
-          (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId)) ||
-          ((isAdmin() || isClubExecutive(clubId)) && clubApproveCounterUpdateIsValid(clubId));
+    (isAdmin() && clubManagedUpdateIsValid()) ||
+    (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId)) ||
+    ((isAdmin() || isClubExecutive(clubId)) && clubApproveCounterUpdateIsValid(clubId)) ||
+    (isClubExecutive(clubId) && clubExecutiveUpdateIsValid());
       allow delete: if isAdmin();
 
       match /members/{memberId} {

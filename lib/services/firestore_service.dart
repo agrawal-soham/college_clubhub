@@ -1064,6 +1064,9 @@ class FirestoreService {
       if (existingStatus == 'pending') {
         throw StateError('You already have a pending request for this club.');
       }
+      // Delete stale rejected/approved request so the new set() is treated
+      // as a 'create' by Firestore security rules.
+      await requestRef.delete();
     }
 
     final userRef = _db.collection('users').doc(normalizedActorUid);

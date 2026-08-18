@@ -1,7 +1,3 @@
-import 'package:flutter/material.dart';
-
-import '../utils/app_formatters.dart';
-
 class Club {
   final String id;
   final String name;
