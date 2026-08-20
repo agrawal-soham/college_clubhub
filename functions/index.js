@@ -1,7 +1,10 @@
 const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { setGlobalOptions } = require('firebase-functions/v2');
+const functionsV1 = require('firebase-functions/v1');
 const admin = require('firebase-admin');
 
+setGlobalOptions({ region: 'asia-south1' });
 admin.initializeApp();
 
 const notificationsCollection = () => admin.firestore().collection('notifications');
@@ -628,4 +631,54 @@ exports.sendTestNotification = onCall(async () => {
     apns: { payload: { aps: { sound: 'default' } } },
   });
   return { success: true };
+});
+
+// --------------------------------------------------
+// Auth triggers
+// --------------------------------------------------
+exports.onUserDeleted = functionsV1.region('asia-south1').auth.user().onDelete(async (user) => {
+  const uid = user.uid;
+  const db = admin.firestore();
+
+  try {
+    // 1. Delete the main user document
+    await db.collection('users').doc(uid).delete();
+
+    // 2. Delete any pending join requests
+    const joinRequestsSnap = await db.collection('join_requests').where('userId', '==', uid).get();
+    if (!joinRequestsSnap.empty) {
+      const batch = db.batch();
+      joinRequestsSnap.docs.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+
+    // 3. Remove user from all clubs they are a member of
+    const membershipsSnap = await db.collection('memberships').where('userId', '==', uid).get();
+    if (!membershipsSnap.empty) {
+      // Note: A batch can have up to 500 operations, which is plenty for a typical user's memberships.
+      const batch = db.batch();
+      const clubRefs = new Set();
+      
+      membershipsSnap.docs.forEach((doc) => {
+        batch.delete(doc.ref);
+        const clubId = doc.data().clubId;
+        if (clubId) {
+          const memberRef = db.collection('clubs').doc(clubId).collection('members').doc(uid);
+          batch.delete(memberRef);
+          clubRefs.add(clubId);
+        }
+      });
+      
+      clubRefs.forEach((clubId) => {
+        const clubRef = db.collection('clubs').doc(clubId);
+        batch.update(clubRef, { memberCount: admin.firestore.FieldValue.increment(-1) });
+      });
+
+      await batch.commit();
+    }
+
+    console.log(`Successfully cleaned up data for deleted user: ${uid}`);
+  } catch (error) {
+    console.error(`Error cleaning up data for user ${uid}:`, error);
+  }
 });

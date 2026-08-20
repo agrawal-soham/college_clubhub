@@ -112,11 +112,15 @@ class FirestoreService {
     };
   }
 
-  Future<void> saveUser(UserModel user) async {
+  Future<void> saveUser(UserModel user, {bool isCreate = false}) async {
+    final data = user.toMap();
+    if (isCreate) {
+      data['joinedAt'] = FieldValue.serverTimestamp();
+    }
     await _db
         .collection('users')
         .doc(user.uid)
-        .set(user.toMap(), SetOptions(merge: true));
+        .set(data, SetOptions(merge: true));
   }
 
   Future<String> createEvent({
@@ -1008,6 +1012,42 @@ class FirestoreService {
     final membershipId = '${normalizedClubId}_$normalizedActorUid';
     final clubRef = _db.collection('clubs').doc(normalizedClubId);
     final memberRef = clubRef.collection('members').doc(normalizedActorUid);
+    final membershipRef = _db.collection('memberships').doc(membershipId);
+
+    final clubSnapshot = await clubRef.get();
+    if (!clubSnapshot.exists) {
+      throw StateError('Club does not exist.');
+    }
+
+    final membershipSnapshot = await membershipRef.get();
+    if (!membershipSnapshot.exists) {
+      throw StateError('User is not a member of this club.');
+    }
+
+    final memberSnapshot = await memberRef.get();
+    if (!memberSnapshot.exists) {
+      throw StateError('User is not listed in the club members list.');
+    }
+
+    final batch = _db.batch();
+    batch.delete(membershipRef);
+    batch.delete(memberRef);
+    batch.update(clubRef, {'memberCount': FieldValue.increment(-1)});
+    await batch.commit();
+  }
+
+  Future<void> removeMemberFromClub({
+    required String clubId,
+    required String memberUserId,
+  }) async {
+    final normalizedClubId = _requireTrimmedValue(clubId, fieldName: 'clubId');
+    final normalizedMemberUserId = _requireTrimmedValue(
+      memberUserId,
+      fieldName: 'memberUserId',
+    );
+    final membershipId = '${normalizedClubId}_$normalizedMemberUserId';
+    final clubRef = _db.collection('clubs').doc(normalizedClubId);
+    final memberRef = clubRef.collection('members').doc(normalizedMemberUserId);
     final membershipRef = _db.collection('memberships').doc(membershipId);
 
     final clubSnapshot = await clubRef.get();

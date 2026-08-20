@@ -29,6 +29,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _avatarUrl = '';
   bool _isAdmin = false;
   String _gender = 'male';
+  bool _isProfileMissing = false;
 
   User? get _currentUser => FirebaseAuth.instance.currentUser;
 
@@ -60,6 +61,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final profile = await _firestoreService.getUser(user.uid);
       if (!mounted) return;
 
+      if (profile == null) {
+        _isProfileMissing = true;
+      }
+
       setState(() {
         _nameController.text = profile?.name.isNotEmpty == true
             ? profile!.name
@@ -83,6 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _email = fallbackEmail;
         _gender = 'male';
         _isLoading = false;
+        _isProfileMissing = true;
       });
     }
   }
@@ -114,7 +120,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         gender: _gender,
       );
 
-      await _firestoreService.saveUser(profile);
+      await _firestoreService.saveUser(profile, isCreate: _isProfileMissing);
+      _isProfileMissing = false;
       await context.read<ThemeController>().setGender(_gender);
 
       if ((user.displayName ?? '').trim() != name) {

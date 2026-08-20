@@ -161,8 +161,8 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     required List<ClubMember> members,
   }) async {
     final memberships = context.read<UserMembershipProvider>();
-    if (!memberships.isAppAdmin) {
-      _showSnackBar('Only admins can manage club member roles.', isError: true);
+    if (!memberships.isAppAdmin && !memberships.isExecutive(widget.clubId)) {
+      _showSnackBar('Only admins and executives can manage club member roles.', isError: true);
       return;
     }
 
@@ -208,6 +208,85 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
     } catch (error) {
       _showSnackBar(
         error is StateError ? error.message : 'Could not update the role.',
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _updatingMemberId = null);
+      }
+    }
+  }
+
+  Future<void> _removeMember({
+    required ClubMember member,
+  }) async {
+    final memberships = context.read<UserMembershipProvider>();
+    if (!memberships.isAppAdmin && !memberships.isExecutive(widget.clubId)) {
+      _showSnackBar('Only admins and executives can remove members.', isError: true);
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final t = context.appTokens;
+        final isLight = context.isLightMode;
+        return AlertDialog(
+          backgroundColor: isLight ? t.surface : const Color(0xFF1A1A1A),
+          title: Text(
+            'Remove Member',
+            style: TextStyle(color: isLight ? t.primaryText : Colors.white),
+          ),
+          content: Text(
+            'Remove ${member.name} from the club?',
+            style: TextStyle(
+              color: isLight ? t.secondaryText : Colors.white.withOpacity(0.75),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text(
+                'Remove',
+                style: TextStyle(color: Color(0xFF8B1A1A)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+
+    setState(() => _updatingMemberId = member.id);
+
+    try {
+      await _firestoreService.removeMemberFromClub(
+        clubId: widget.clubId,
+        memberUserId: member.id,
+      );
+
+      if (member.id == _currentUser?.uid) {
+        await memberships.refresh();
+      }
+
+      _hasChanged = true;
+      await _refresh();
+
+      if (!mounted) {
+        return;
+      }
+
+      _showSnackBar('${member.shortName} has been removed from the club.');
+    } catch (error) {
+      _showSnackBar(
+        error is StateError ? error.message : 'Could not remove member.',
         isError: true,
       );
     } finally {
@@ -952,7 +1031,7 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          if (context.watch<UserMembershipProvider>().isAppAdmin)
+          if (context.watch<UserMembershipProvider>().isAppAdmin || context.watch<UserMembershipProvider>().isExecutive(widget.clubId))
             PopupMenuButton<String>(
               enabled: !isUpdating,
               color: isLight ? t.surface : const Color(0xFF1F1F1F),
@@ -969,7 +1048,13 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                       Icons.more_vert,
                       color: isLight ? t.primaryText : Colors.white,
                     ),
-              onSelected: (_) => _toggleRole(member: member, members: members),
+              onSelected: (value) {
+                if (value == 'remove') {
+                  _removeMember(member: member);
+                } else {
+                  _toggleRole(member: member, members: members);
+                }
+              },
               itemBuilder: (_) => [
                 PopupMenuItem<String>(
                   value: isExecutive ? 'member' : 'executive',
@@ -977,6 +1062,15 @@ class _ClubSettingsScreenState extends State<ClubSettingsScreen> {
                     isExecutive ? 'Demote to Member' : 'Promote to Executive',
                     style: TextStyle(
                       color: isLight ? t.primaryText : Colors.white,
+                    ),
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'remove',
+                  child: Text(
+                    'Remove from Club',
+                    style: TextStyle(
+                      color: const Color(0xFFFF5252),
                     ),
                   ),
                 ),

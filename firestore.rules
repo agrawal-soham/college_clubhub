@@ -87,13 +87,19 @@ service cloud.firestore {
     }
 
     function userCreateShapeIsValid() {
-      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
+      return hasOnlyKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender', 'sessionId', 'fcmToken', 'notificationsEnabled']) &&
           hasAllKeys(['name', 'email', 'avatarUrl', 'joinedAt', 'isAdmin', 'gender']) &&
           request.resource.data.name is string &&
           request.resource.data.email is string &&
           request.resource.data.avatarUrl is string &&
           request.resource.data.gender is string &&
-          request.resource.data.isAdmin == false;
+          request.resource.data.isAdmin == false &&
+          (!request.resource.data.keys().hasAny(['sessionId']) ||
+            request.resource.data.sessionId is string) &&
+          (!request.resource.data.keys().hasAny(['fcmToken']) ||
+            request.resource.data.fcmToken is string) &&
+          (!request.resource.data.keys().hasAny(['notificationsEnabled']) ||
+            request.resource.data.notificationsEnabled is bool);
     }
 
     function userUpdateShapeIsValid() {
@@ -421,6 +427,12 @@ service cloud.firestore {
           request.resource.data.memberCount == resource.data.memberCount + 1;
     }
 
+    function clubExecutiveRemoveCounterUpdateIsValid(clubId) {
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly(['memberCount']) &&
+          request.resource.data.memberCount == resource.data.memberCount - 1 &&
+          request.resource.data.memberCount >= 0;
+    }
+
     function membershipShapeIsValid() {
       return hasOnlyKeys(['userId', 'clubId', 'role', 'joinedAt']) &&
           hasAllKeys(['userId', 'clubId', 'role', 'joinedAt']) &&
@@ -528,7 +540,7 @@ service cloud.firestore {
       allow update: if
           (isAdmin() || isClubExecutive(resource.data.clubId)) &&
           membershipRoleUpdateIsValid();
-      allow delete: if isAdmin() || selfMembershipDeleteIsValid(membershipId);
+      allow delete: if isAdmin() || isClubExecutive(resource.data.clubId) || selfMembershipDeleteIsValid(membershipId);
     }
 
     match /clubs/{clubId} {
@@ -538,7 +550,8 @@ service cloud.firestore {
     (isAdmin() && clubManagedUpdateIsValid()) ||
     (isSignedIn() && clubSelfLeaveCounterUpdateIsValid(clubId)) ||
     ((isAdmin() || isClubExecutive(clubId)) && clubApproveCounterUpdateIsValid(clubId)) ||
-    (isClubExecutive(clubId) && clubExecutiveUpdateIsValid());
+    (isClubExecutive(clubId) && clubExecutiveUpdateIsValid()) ||
+    (isClubExecutive(clubId) && clubExecutiveRemoveCounterUpdateIsValid(clubId));
       allow delete: if isAdmin();
 
       match /members/{memberId} {
