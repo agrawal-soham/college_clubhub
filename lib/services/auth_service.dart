@@ -37,6 +37,10 @@ class AuthService {
           .timeout(_authTimeout);
       User? user = result.user;
 
+      if (user != null && (user.displayName ?? '').trim() != name) {
+        await user.updateDisplayName(name);
+      }
+
       if (user != null && !user.emailVerified) {
         await user.sendEmailVerification();
       }

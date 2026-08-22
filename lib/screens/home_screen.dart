@@ -693,27 +693,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     userId: _currentUser!.uid,
                     clubRoles: memberships.roleByClubId,
                   ),
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isLight ? t.accent : const Color(0xFFD4A017),
-                      width: 2,
+                GestureDetector(
+                  onTap: () => setState(() => _selectedIndex = 4),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isLight ? t.accent : const Color(0xFFD4A017),
+                        width: 2,
+                      ),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: CircleAvatar(
-                      backgroundColor: isLight
-                          ? t.inputBackground
-                          : const Color(0xFF1F1F1F),
-                      child: Text(
-                        avatarText,
-                        style: TextStyle(
-                          color: isLight ? t.primaryText : Colors.white,
-                          fontWeight: FontWeight.bold,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: CircleAvatar(
+                        backgroundColor: isLight
+                            ? t.inputBackground
+                            : const Color(0xFF1F1F1F),
+                        child: Text(
+                          avatarText,
+                          style: TextStyle(
+                            color: isLight ? t.primaryText : Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
